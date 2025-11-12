@@ -1,33 +1,36 @@
 package com.example.simplesimulator;
 
-import com.example.simplesimulator.model.Coefficient;
-import com.example.simplesimulator.model.Flow;
-import com.example.simplesimulator.model.Relation;
 import com.example.simplesimulator.engine.SimulationEngine;
 import com.example.simplesimulator.engine.SimulationEngine.Result;
+import com.example.simplesimulator.model.Coefficient;
+import com.example.simplesimulator.model.Flow;
+import com.example.simplesimulator.model.FlowType;
+import com.example.simplesimulator.model.Relation;
 import com.example.simplesimulator.model.Stock;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.cell.PropertyValueFactory;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
-import javafx.scene.shape.Rectangle;
-import javafx.scene.text.Text;
 
 public class MainController {
 
@@ -53,7 +56,10 @@ public class MainController {
   @FXML
   private LineChart<Number, Number> lineChart;
 
-  private List<Stock> stocks = new ArrayList<>();
+  @FXML
+  private Button addFlowButton;
+
+  private ObservableList<Stock> stocks = FXCollections.observableArrayList();
   private List<Coefficient> coefficients = new ArrayList<>();
   private List<Flow> flows = new ArrayList<>();
   private List<Relation> relations = new ArrayList<>();
@@ -69,45 +75,61 @@ public class MainController {
     yAxis.setLowerBound(-2000);
     yAxis.setUpperBound(2000);
     yAxis.setTickUnit(500);
+
+    addFlowButton.disableProperty().bind(Bindings.isEmpty(stocks));
   }
 
   @FXML
-  private void addStock() {
-    Stock s = new Stock("Rabbits", 1000, 600, 1200, 50, 50);
-    stocks.add(s);
-    drawStock(s);
+  public void addStock() {
+    Stock newStock = promptForStockDetails(null);
+    if (newStock != null) {
+      diagramPane.getChildren().add(newStock);
+      stocks.add(newStock);
+      makeInteractive(newStock, diagramPane, () -> editStock(newStock));
+    }
   }
 
-  private void drawStock(Stock s) {
-    Rectangle rect = new Rectangle(100, 50);
-    rect.setX(s.getX());
-    rect.setY(s.getY());
-    rect.setStroke(Color.BLACK);
-    rect.setFill(getStockColor(s.getValue(), s.getMinThreshold(), s.getMaxThreshold()));
-    diagramPane.getChildren().add(rect);
-
-    Text text = new Text(s.getX() + 10, s.getY() + 30, s.getName() + "\n" + (int) s.getValue());
-    diagramPane.getChildren().add(text);
-
-    s.setRectangle(rect);
-  }
-
-  private Color getStockColor(double value, double min, double max) {
-    if (value < min) {
-      return Color.YELLOW;
-    } else if (value > max) {
-      return Color.RED;
-    } else {
-      return Color.LIMEGREEN;
+  private void editStock(Stock stock) {
+    Stock updatedStock = promptForStockDetails(stock);
+    if (updatedStock != null) {
+      stock.setName(updatedStock.getName());
+      stock.setInitialValue(updatedStock.getInitialValue());
     }
   }
 
   @FXML
   public void addFlow() {
-    Circle flow = new Circle(40, 40, 20);
-    flow.setStyle("-fx-fill: #ffe082; -fx-stroke: #f57f17; -fx-stroke-width: 2;");
-    canvasPane.getChildren().add(flow);
-    makeDraggable(flow);
+    if (stocks.isEmpty()) {
+      return;
+    }
+
+    Stock target = promptForStockSelection();
+    if (target == null) {
+      return;
+    }
+
+    String flowName = promptForFlowName("Flow", "Enter flow name:");
+    if (flowName == null || flowName.isBlank()) {
+      return;
+    }
+
+    FlowType type = promptForFlowType();
+    if (type == null) {
+      return;
+    }
+
+    Flow flow = new Flow(target, flowName, type);
+
+    diagramPane.getChildren().add(flow);
+    flows.add(flow);
+
+    makeInteractive(flow, diagramPane, () -> editFlow(flow));
+  }
+
+  private void editFlow(Flow flow) {
+    String newName = promptForFlowName(flow.getName(), "Edit flow name:");
+    flow.setName(newName);
+    flow.getLabel().setText(newName);
   }
 
   @FXML
@@ -115,7 +137,6 @@ public class MainController {
     Circle coef = new Circle(60, 60, 15);
     coef.setStyle("-fx-fill: #c8e6c9; -fx-stroke: #2e7d32; -fx-stroke-width: 2;");
     canvasPane.getChildren().add(coef);
-    makeDraggable(coef);
   }
 
   @FXML
@@ -208,17 +229,136 @@ public class MainController {
     alert.showAndWait();
   }
 
-  private void makeDraggable(Node... nodes) {
-    for (Node node : nodes) {
-      final double[] offset = new double[2];
-      node.setOnMousePressed((MouseEvent e) -> {
-        offset[0] = e.getSceneX() - node.getLayoutX();
-        offset[1] = e.getSceneY() - node.getLayoutY();
-      });
-      node.setOnMouseDragged((MouseEvent e) -> {
-        node.setLayoutX(e.getSceneX() - offset[0]);
-        node.setLayoutY(e.getSceneY() - offset[1]);
-      });
+  private <T extends Node> void makeInteractive(T node, Pane parentPane, Runnable editAction) {
+    node.setOnMousePressed(e -> {
+      double offsetX = e.getX();
+      double offsetY = e.getY();
+      node.setUserData(new double[]{offsetX, offsetY});
+    });
+
+    node.setOnMouseDragged(e -> {
+      double[] offset = (double[]) node.getUserData();
+
+      double newX = e.getSceneX() - parentPane.localToScene(0, 0).getX() - offset[0];
+      double newY = e.getSceneY() - parentPane.localToScene(0, 0).getY() - offset[1];
+
+      newX = Math.max(0,
+          Math.min(parentPane.getWidth() - node.getBoundsInParent().getWidth(), newX));
+      newY = Math.max(0,
+          Math.min(parentPane.getHeight() - node.getBoundsInParent().getHeight(), newY));
+
+      node.setLayoutX(newX);
+      node.setLayoutY(newY);
+    });
+
+    node.setOnMouseClicked(e -> {
+      if (e.getClickCount() == 2) {
+        editAction.run();
+      }
+    });
+  }
+
+  private Stock createStock(String name, double value) {
+    double startX = 50 + Math.random() * 100;
+    double startY = 50 + Math.random() * 200;
+    return new Stock(name, value, startX, startY);
+  }
+
+  private Stock promptForStockDetails(Stock existingStock) {
+    String name = promptForStockName(existingStock);
+    if (name == null) {
+      return null;
+    }
+
+    Double value = promptForStockValue(existingStock);
+    if (value == null) {
+      return null;
+    }
+
+    if (existingStock != null) {
+      existingStock.setName(name);
+      existingStock.setInitialValue(value);
+      return existingStock;
+    } else {
+      return createStock(name, value);
+    }
+  }
+
+  private String promptForStockName(Stock existingStock) {
+    String initialName = existingStock != null ? existingStock.getName() : "Rabbits";
+    while (true) {
+      TextInputDialog nameDialog = new TextInputDialog(initialName);
+      nameDialog.setHeaderText(existingStock != null ? "Edit stock name:" : "Enter stock name:");
+      Optional<String> nameOptional = nameDialog.showAndWait();
+      if (nameOptional.isEmpty()) {
+        return null;
+      }
+      String name = nameOptional.get();
+
+      if (existingStock == null || !name.equals(existingStock.getName())) {
+        if (isDuplicateStockName(name)) {
+          continue;
+        }
+      }
+      return name;
+    }
+  }
+
+  private boolean isDuplicateStockName(String name) {
+    if (stocks.stream().anyMatch(stock -> stock.getName().equals(name))) {
+      Alert alert = new Alert(Alert.AlertType.ERROR);
+      alert.setHeaderText("Duplicate Stock Name");
+      alert.setContentText(
+          "A stock with the name \"" + name + "\" already exists. Please choose a different name.");
+      alert.showAndWait();
+      return true;
+    }
+    return false;
+  }
+
+  private Double promptForStockValue(Stock existingStock) {
+    String initialValue =
+        existingStock != null ? String.valueOf(existingStock.getInitialValue()) : "1000";
+    TextInputDialog valueDialog = new TextInputDialog(initialValue);
+    valueDialog.setHeaderText(
+        existingStock != null ? "Edit initial value:" : "Enter initial value:");
+    Optional<String> valueOptional = valueDialog.showAndWait();
+    if (valueOptional.isEmpty()) {
+      return null;
+    }
+    return Double.parseDouble(valueOptional.get());
+  }
+
+  private Stock promptForStockSelection() {
+    ChoiceDialog<String> stockChoice = new ChoiceDialog<>(stocks.get(0).getName(),
+        stocks.stream().map(Stock::getName).toList());
+    stockChoice.setHeaderText("Select stock for the flow:");
+    String targetName = stockChoice.showAndWait().orElse(null);
+    return stocks.stream().filter(s -> s.getName().equals(targetName)).findFirst().orElse(null);
+  }
+
+  private String promptForFlowName(String defaultName, String headerText) {
+    TextInputDialog nameDialog = new TextInputDialog(defaultName);
+    nameDialog.setHeaderText(headerText);
+    Optional<String> result = nameDialog.showAndWait();
+    return result.orElse(null);
+  }
+
+  private FlowType promptForFlowType() {
+    ChoiceDialog<FlowType> typeChoice = new ChoiceDialog<>(FlowType.INPUT, FlowType.INPUT,
+        FlowType.OUTPUT);
+    typeChoice.setHeaderText("Select flow type:");
+    Optional<FlowType> result = typeChoice.showAndWait();
+    return result.orElse(null);
+  }
+
+  private Color getStockColor(double value, double min, double max) {
+    if (value < min) {
+      return Color.YELLOW;
+    } else if (value > max) {
+      return Color.RED;
+    } else {
+      return Color.LIMEGREEN;
     }
   }
 }

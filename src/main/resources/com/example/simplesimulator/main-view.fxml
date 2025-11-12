@@ -18,7 +18,7 @@
   <top>
     <ToolBar>
       <Button text="Stock" onAction="#addStock"/>
-      <Button text="Flow" onAction="#addFlow"/>
+      <Button fx:id="addFlowButton" text="Flow" onAction="#addFlow"/>
       <Button text="Coefficient" onAction="#addCoefficient"/>
       <Button text="Relation" onAction="#addRelation"/>
       <Separator orientation="VERTICAL"/>

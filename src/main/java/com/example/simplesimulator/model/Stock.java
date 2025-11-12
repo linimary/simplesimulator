@@ -1,78 +1,79 @@
 package com.example.simplesimulator.model;
 
+import java.util.ArrayList;
+import java.util.List;
+import javafx.scene.Group;
+import javafx.scene.control.Label;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 
-public class Stock {
+public class Stock extends Group {
 
-  private String name;
-  private double value;
-  private double minThreshold;
-  private double maxThreshold;
-  private double x, y;
   private Rectangle rectangle;
+  public Label nameLabel;
+  public Label valueLabel;
+  private String name;
+  private double initialValue;
 
-  public Stock(String name, double value, double min, double max, double x, double y) {
+  private List<Flow> flows = new ArrayList<>();
+
+  public Stock(String name, double initialValue, double x, double y) {
     this.name = name;
-    this.value = value;
-    this.minThreshold = min;
-    this.maxThreshold = max;
-    this.x = x;
-    this.y = y;
-  }
+    this.initialValue = initialValue;
 
-  public String getName() {
-    return name;
-  }
+    rectangle = new Rectangle(70, 40, Color.LIGHTGREEN);
+    rectangle.setStroke(Color.BLACK);
+    rectangle.setArcWidth(8);
+    rectangle.setArcHeight(8);
 
-  public void setName(String name) {
-    this.name = name;
-  }
+    nameLabel = new Label(name);
+    valueLabel = new Label(String.valueOf(initialValue));
 
-  public double getValue() {
-    return value;
-  }
+    rectangle.setLayoutX(0);
+    rectangle.setLayoutY(0);
+    nameLabel.setLayoutX(15);
+    nameLabel.setLayoutY(-15);
+    valueLabel.setLayoutX(15);
+    valueLabel.setLayoutY(40);
 
-  public void setValue(double value) {
-    this.value = value;
-  }
+    getChildren().addAll(nameLabel, rectangle, valueLabel);
 
-  public double getMinThreshold() {
-    return minThreshold;
-  }
-
-  public void setMinThreshold(double minThreshold) {
-    this.minThreshold = minThreshold;
-  }
-
-  public double getMaxThreshold() {
-    return maxThreshold;
-  }
-
-  public void setMaxThreshold(double maxThreshold) {
-    this.maxThreshold = maxThreshold;
-  }
-
-  public double getX() {
-    return x;
-  }
-
-  public void setX(double x) {
-    this.x = x;
-  }
-
-  public double getY() {
-    return y;
-  }
-
-  public void setY(double y) {
-    this.y = y;
+    setLayoutX(x);
+    setLayoutY(y);
   }
 
   public Rectangle getRectangle() {
     return rectangle;
   }
 
-  public void setRectangle(Rectangle rectangle) {
-    this.rectangle = rectangle;
+  public String getName() {
+    return name;
+  }
+
+  public double getInitialValue() {
+    return initialValue;
+  }
+
+  public void setName(String name) {
+    this.name = name;
+    nameLabel.setText(name);
+  }
+
+  public void setInitialValue(double initialValue) {
+    this.initialValue = initialValue;
+    valueLabel.setText(String.valueOf(initialValue));
+  }
+
+  public boolean hasFlowOfType(FlowType type) {
+    return flows.stream().anyMatch(flow -> flow.getType() == type);
+  }
+
+  public void addFlow(Flow flow) {
+    flows.add(flow);
+  }
+
+  @Override
+  public String toString() {
+    return name;
   }
 }

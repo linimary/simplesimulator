@@ -9,10 +9,13 @@ import com.example.simplesimulator.model.Relation;
 import com.example.simplesimulator.model.Stock;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -20,13 +23,13 @@ import javafx.scene.Node;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
+import javafx.scene.chart.XYChart.Series;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputDialog;
-import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
@@ -66,9 +69,13 @@ public class MainController {
 
   @FXML
   public void initialize() {
-    timeColumn.setCellValueFactory(new PropertyValueFactory<>("time"));
-    rabbitsColumn.setCellValueFactory(new PropertyValueFactory<>("rabbits"));
-    foxesColumn.setCellValueFactory(new PropertyValueFactory<>("foxes"));
+    stocks.forEach(stock -> {
+      TableColumn<SimulationEngine.Result, Double> stockColumn = new TableColumn<>(stock.getName());
+      stockColumn.setCellValueFactory(cellData ->
+          new SimpleDoubleProperty(
+              cellData.getValue().get(stock.getName())).asObject());
+      tableView.getColumns().add(stockColumn);
+    });
 
     NumberAxis yAxis = (NumberAxis) lineChart.getYAxis();
     yAxis.setAutoRanging(false);
@@ -118,7 +125,12 @@ public class MainController {
       return;
     }
 
-    Flow flow = new Flow(target, flowName, type);
+    String function = promptForFlowFunction();
+    if (function == null || function.isBlank()) {
+      return;
+    }
+
+    Flow flow = new Flow(target, flowName, type, function);
 
     diagramPane.getChildren().add(flow);
     flows.add(flow);
@@ -130,6 +142,13 @@ public class MainController {
     String newName = promptForFlowName(flow.getName(), "Edit flow name:");
     flow.setName(newName);
     flow.getLabel().setText(newName);
+
+    String newFunction = promptForFlowFunction();
+    if (newFunction == null || newFunction.isBlank()) {
+      return;
+    }
+
+    flow.setFunction(newFunction);
   }
 
   @FXML
@@ -165,57 +184,70 @@ public class MainController {
 
   @FXML
   public void runSimulation() {
-    double rabbits0 = Double.parseDouble(
-        new TextInputDialog("1000").showAndWait().orElse("1000"));
-    double foxes0 = Double.parseDouble(
-        new TextInputDialog("50").showAndWait().orElse("50"));
-    int totalTime = Integer.parseInt(
-        new TextInputDialog("12").showAndWait().orElse("12"));
+    if (stocks.isEmpty()) {
+      Alert alert = new Alert(Alert.AlertType.WARNING);
+      alert.setHeaderText("No Stocks Found");
+      alert.setContentText("Please add at least one stock before running the simulation.");
+      alert.showAndWait();
+      return;
+    }
 
-    double rabbitsMin = 6000, rabbitsMax = 10000;
-    double foxesMin = 40, foxesMax = 100;
+    if (flows.isEmpty()) {
+      Alert alert = new Alert(Alert.AlertType.WARNING);
+      alert.setHeaderText("No Flows Found");
+      alert.setContentText("Please add at least one flow before running the simulation.");
+      alert.showAndWait();
+      return;
+    }
+
+    TextInputDialog timeDialog = new TextInputDialog("12");
+    timeDialog.setHeaderText("Enter total simulation time (e.g., years):");
+    int totalTime = Integer.parseInt(timeDialog.showAndWait().orElse("12"));
 
     List<SimulationEngine.Result> results = SimulationEngine.runSimulation(
-        rabbits0, foxes0, totalTime, rabbitsMin, rabbitsMax, foxesMin, foxesMax
+        new ArrayList<>(stocks),
+        new ArrayList<>(flows),
+        totalTime
     );
 
     tableView.setItems(FXCollections.observableArrayList(results));
 
-    XYChart.Series<Number, Number> rabbitsSeries = new XYChart.Series<>();
-    rabbitsSeries.setName("Rabbits");
+    lineChart.getData().clear();
 
-    XYChart.Series<Number, Number> foxesSeries = new XYChart.Series<>();
-    foxesSeries.setName("Foxes");
+    Map<String, Series<Number, Number>> seriesMap = new HashMap<>();
+
+    for (Stock s : stocks) {
+      XYChart.Series<Number, Number> series = new XYChart.Series<>();
+      series.setName(s.getName());
+      seriesMap.put(s.getName(), series);
+    }
 
     List<Double> allValues = new ArrayList<>();
 
     for (SimulationEngine.Result r : results) {
-      rabbitsSeries.getData().add(new XYChart.Data<>(r.time, r.rabbits));
-      foxesSeries.getData().add(new XYChart.Data<>(r.time, r.foxes));
-      allValues.add(r.rabbits);
-      allValues.add(r.foxes);
+      for (Stock s : stocks) {
+        double value = r.get(s.getName());
+        seriesMap.get(s.getName()).getData().add(new XYChart.Data<>(r.getTime(), value));
+        allValues.add(value);
+      }
     }
 
-    double minY = Collections.min(allValues);
-    double maxY = Collections.max(allValues);
+    if (!allValues.isEmpty()) {
+      double minY = Collections.min(allValues);
+      double maxY = Collections.max(allValues);
+      NumberAxis yAxis = (NumberAxis) lineChart.getYAxis();
 
-    NumberAxis yAxis = (NumberAxis) lineChart.getYAxis();
+      double range = maxY - minY;
+      double tickUnit = Math.pow(10, Math.floor(Math.log10(Math.max(range / 10, 1))));
 
-    double range = maxY - minY;
-    double tickUnit = Math.pow(10, Math.floor(Math.log10(range / 10)));
-
-    yAxis.setLowerBound(minY > 0 ? 0 : Math.floor(minY / tickUnit) * tickUnit);
-
-    double calculatedUpperBound = Math.ceil(maxY / tickUnit) * tickUnit;
-    double additionalUpperBound = tickUnit * 4;
-    yAxis.setUpperBound(
-        calculatedUpperBound + (calculatedUpperBound < additionalUpperBound ? additionalUpperBound
-            : 0));
-    yAxis.setTickUnit(tickUnit);
+      yAxis.setLowerBound(minY > 0 ? 0 : Math.floor(minY / tickUnit) * tickUnit);
+      double calculatedUpperBound = Math.ceil(maxY / tickUnit) * tickUnit;
+      yAxis.setUpperBound(calculatedUpperBound);
+      yAxis.setTickUnit(tickUnit);
+    }
 
     Platform.runLater(() -> {
-      lineChart.getData().clear();
-      lineChart.getData().addAll(rabbitsSeries, foxesSeries);
+      lineChart.getData().addAll(seriesMap.values());
     });
   }
 
@@ -349,6 +381,14 @@ public class MainController {
         FlowType.OUTPUT);
     typeChoice.setHeaderText("Select flow type:");
     Optional<FlowType> result = typeChoice.showAndWait();
+    return result.orElse(null);
+  }
+
+  private String promptForFlowFunction() {
+    TextInputDialog functionDialog = new TextInputDialog("0.1 * Rabbits");
+    functionDialog.setHeaderText("Enter flow rate or function:");
+    functionDialog.setContentText("Example: 0.1 * Rabbits");
+    Optional<String> result = functionDialog.showAndWait();
     return result.orElse(null);
   }
 

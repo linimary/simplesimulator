@@ -1,84 +1,72 @@
 package com.example.simplesimulator.engine;
 
+import com.example.simplesimulator.model.Flow;
+import com.example.simplesimulator.model.FlowType;
+import com.example.simplesimulator.model.Stock;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class SimulationEngine {
 
   public static class Result {
 
-    public double time;
-    public double rabbits;
-    public double foxes;
-    public String rabbitsStatus;
-    public String foxesStatus;
+    private final double time;
+    private final Map<String, Double> stockValues = new HashMap<>();
 
-    public Result(double time, double rabbits, double foxes, String rabbitsStatus,
-        String foxesStatus) {
+    public Result(double time, Map<String, Double> stockValues) {
       this.time = time;
-      this.rabbits = rabbits;
-      this.foxes = foxes;
-      this.rabbitsStatus = rabbitsStatus;
-      this.foxesStatus = foxesStatus;
+      this.stockValues.putAll(stockValues);
     }
 
     public double getTime() {
       return time;
     }
 
-    public double getRabbits() {
-      return rabbits;
+    public double get(String stockName) {
+      return stockValues.getOrDefault(stockName, 0.0);
     }
 
-    public double getFoxes() {
-      return foxes;
-    }
-
-    public String getRabbitsStatus() {
-      return rabbitsStatus;
-    }
-
-    public String getFoxesStatus() {
-      return foxesStatus;
+    public Map<String, Double> getStockValues() {
+      return stockValues;
     }
   }
 
-  public static List<Result> runSimulation(double rabbits0, double foxes0, int years,
-      double rabbitsMin, double rabbitsMax,
-      double foxesMin, double foxesMax) {
-    double rabbits = rabbits0;
-    double foxes = foxes0;
-
+  public static List<Result> runSimulation(List<Stock> stocks, List<Flow> flows, int totalTime) {
     List<Result> results = new ArrayList<>();
 
-    String rabbitsStatus = getStatus(rabbits, rabbitsMin, rabbitsMax);
-    String foxesStatus = getStatus(foxes, foxesMin, foxesMax);
-    results.add(new Result(0, rabbits, foxes, rabbitsStatus, foxesStatus));
+    Map<String, Double> stockValues = new HashMap<>();
+    for (Stock s : stocks) {
+      stockValues.put(s.getName(), s.getInitialValue());
+    }
 
-    for (int t = 1; t <= years; t++) {
-      double rabbitsNet = rabbits * 1.0 - (rabbits * 0.1 + foxes * 12);
-      double foxesNet = foxes * 0.3 - foxes * 0.05;
+    results.add(new Result(0, stockValues));
 
-      rabbits += rabbitsNet;
-      foxes += foxesNet;
+    for (int t = 1; t <= totalTime; t++) {
+      Map<String, Double> newStockValues = new HashMap<>(stockValues);
 
-      rabbitsStatus = getStatus(rabbits, rabbitsMin, rabbitsMax);
-      foxesStatus = getStatus(foxes, foxesMin, foxesMax);
+      for (Flow f : flows) {
+        double rate = f.evaluate(stockValues);
+        Stock targetStock = f.getStock();
 
-      results.add(new Result(t, rabbits, foxes, rabbitsStatus, foxesStatus));
+        if (f.getType() == FlowType.INPUT) {
+          newStockValues.put(
+              targetStock.getName(),
+              newStockValues.get(targetStock.getName()) + rate
+          );
+        } else if (f.getType() == FlowType.OUTPUT) {
+          newStockValues.put(
+              targetStock.getName(),
+              newStockValues.get(targetStock.getName()) - rate
+          );
+        }
+      }
+
+      stockValues = newStockValues;
+      results.add(new Result(t, stockValues));
     }
 
     return results;
   }
-
-  private static String getStatus(double value, double min, double max) {
-    if (value < min) {
-      return "YELLOW";
-    } else if (value > max) {
-      return "RED";
-    } else {
-      return "GREEN";
-    }
-  }
-
 }

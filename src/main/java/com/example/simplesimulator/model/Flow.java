@@ -1,10 +1,13 @@
 package com.example.simplesimulator.model;
 
+import java.util.Map;
 import javafx.scene.Group;
 import javafx.scene.control.Alert;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Line;
 import javafx.scene.text.Text;
+import net.objecthunter.exp4j.Expression;
+import net.objecthunter.exp4j.ExpressionBuilder;
 
 public class Flow extends Group {
 
@@ -18,9 +21,13 @@ public class Flow extends Group {
 
   private Line line;
 
+  private String function;
+
+  private Text functionLabel;
+
   private Group lineGroup;
 
-  public Flow(Stock stock, String name, FlowType type) {
+  public Flow(Stock stock, String name, FlowType type, String function) {
     if (isFlowTypeAlreadyExists(stock, type)) {
       return;
     }
@@ -28,6 +35,7 @@ public class Flow extends Group {
     this.stock = stock;
     this.name = name;
     this.type = type;
+    this.function = function;
 
     line = new Line();
     line.setStroke(Color.BLACK);
@@ -36,7 +44,10 @@ public class Flow extends Group {
     label = new Text(name);
     label.setStyle("-fx-font-size: 10px;");
 
-    lineGroup = new Group(line, label);
+    functionLabel = new Text(function);
+    functionLabel.setStyle("-fx-font-size: 9px; -fx-fill: #555;");
+
+    lineGroup = new Group(line, label, functionLabel);
     getChildren().add(lineGroup);
 
     updatePosition();
@@ -76,6 +87,9 @@ public class Flow extends Group {
     label.setX(midX - label.getLayoutBounds().getWidth() / 2);
     label.setY(midY - label.getLayoutBounds().getHeight() / 2);
 
+    functionLabel.setX(midX - functionLabel.getLayoutBounds().getWidth() / 2);
+    functionLabel.setY(midY + 10);
+
     lineGroup.setLayoutX(0);
     lineGroup.setLayoutY(0);
   }
@@ -93,6 +107,28 @@ public class Flow extends Group {
     return false;
   }
 
+  public double evaluate(Map<String, Double> stockValues) {
+    try {
+      Expression e = new ExpressionBuilder(function)
+          .variables(stockValues.keySet())
+          .build()
+          .setVariables(stockValues);
+      return e.evaluate();
+    } catch (Exception ex) {
+      System.err.println("Error evaluating function for flow " + name + ": " + ex.getMessage());
+      return 0.0;
+    }
+  }
+
+  public String getFunction() {
+    return function;
+  }
+
+  public void setFunction(String function) {
+    this.function = function;
+    functionLabel.setText(function);
+  }
+
   public void setName(String name) {
     this.name = name;
   }
@@ -107,5 +143,9 @@ public class Flow extends Group {
 
   public Text getLabel() {
     return label;
+  }
+
+  public Stock getStock() {
+    return stock;
   }
 }

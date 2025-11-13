@@ -7,6 +7,7 @@ import com.example.simplesimulator.model.Flow;
 import com.example.simplesimulator.model.FlowType;
 import com.example.simplesimulator.model.Relation;
 import com.example.simplesimulator.model.Stock;
+import com.example.simplesimulator.ui.FlowFunctionDialog;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -69,13 +71,7 @@ public class MainController {
 
   @FXML
   public void initialize() {
-    stocks.forEach(stock -> {
-      TableColumn<SimulationEngine.Result, Double> stockColumn = new TableColumn<>(stock.getName());
-      stockColumn.setCellValueFactory(cellData ->
-          new SimpleDoubleProperty(
-              cellData.getValue().get(stock.getName())).asObject());
-      tableView.getColumns().add(stockColumn);
-    });
+    tableView.getColumns().clear();
 
     NumberAxis yAxis = (NumberAxis) lineChart.getYAxis();
     yAxis.setAutoRanging(false);
@@ -125,7 +121,8 @@ public class MainController {
       return;
     }
 
-    String function = promptForFlowFunction();
+    String function = promptForFlowFunction(type,
+        target.getName(), null);
     if (function == null || function.isBlank()) {
       return;
     }
@@ -140,10 +137,15 @@ public class MainController {
 
   private void editFlow(Flow flow) {
     String newName = promptForFlowName(flow.getName(), "Edit flow name:");
+    if (newName == null || newName.isBlank()) {
+      return;
+    }
+
     flow.setName(newName);
     flow.getLabel().setText(newName);
 
-    String newFunction = promptForFlowFunction();
+    String newFunction = promptForFlowFunction(flow.getType(), flow.getStock().getName(),
+        flow.getFunction());
     if (newFunction == null || newFunction.isBlank()) {
       return;
     }
@@ -184,6 +186,8 @@ public class MainController {
 
   @FXML
   public void runSimulation() {
+    tableView.getColumns().clear();
+
     if (stocks.isEmpty()) {
       Alert alert = new Alert(Alert.AlertType.WARNING);
       alert.setHeaderText("No Stocks Found");
@@ -203,6 +207,18 @@ public class MainController {
     TextInputDialog timeDialog = new TextInputDialog("12");
     timeDialog.setHeaderText("Enter total simulation time (e.g., years):");
     int totalTime = Integer.parseInt(timeDialog.showAndWait().orElse("12"));
+
+    TableColumn<SimulationEngine.Result, Integer> yearColumn = new TableColumn<>("Year");
+    yearColumn.setCellValueFactory(
+        cellData -> new SimpleObjectProperty<>((int) cellData.getValue().getTime()));
+    tableView.getColumns().add(yearColumn);
+
+    stocks.forEach(stock -> {
+      TableColumn<SimulationEngine.Result, Double> stockColumn = new TableColumn<>(stock.getName());
+      stockColumn.setCellValueFactory(cellData ->
+          new SimpleDoubleProperty(cellData.getValue().get(stock.getName())).asObject());
+      tableView.getColumns().add(stockColumn);
+    });
 
     List<SimulationEngine.Result> results = SimulationEngine.runSimulation(
         new ArrayList<>(stocks),
@@ -325,13 +341,22 @@ public class MainController {
       if (nameOptional.isEmpty()) {
         return null;
       }
-      String name = nameOptional.get();
+      String name = nameOptional.get().trim();
+
+      if (name.isEmpty()) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setHeaderText("Invalid Stock Name");
+        alert.setContentText("Stock name cannot be empty. Please enter a valid name.");
+        alert.showAndWait();
+        continue;
+      }
 
       if (existingStock == null || !name.equals(existingStock.getName())) {
         if (isDuplicateStockName(name)) {
           continue;
         }
       }
+
       return name;
     }
   }
@@ -351,14 +376,24 @@ public class MainController {
   private Double promptForStockValue(Stock existingStock) {
     String initialValue =
         existingStock != null ? String.valueOf(existingStock.getInitialValue()) : "1000";
-    TextInputDialog valueDialog = new TextInputDialog(initialValue);
-    valueDialog.setHeaderText(
-        existingStock != null ? "Edit initial value:" : "Enter initial value:");
-    Optional<String> valueOptional = valueDialog.showAndWait();
-    if (valueOptional.isEmpty()) {
-      return null;
+    while (true) {
+      TextInputDialog valueDialog = new TextInputDialog(initialValue);
+      valueDialog.setHeaderText(
+          existingStock != null ? "Edit initial value:" : "Enter initial value:");
+      Optional<String> valueOptional = valueDialog.showAndWait();
+      if (valueOptional.isEmpty()) {
+        return null;
+      }
+
+      try {
+        return Double.parseDouble(valueOptional.get());
+      } catch (NumberFormatException e) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setHeaderText("Invalid Value");
+        alert.setContentText("Please enter a valid numeric value.");
+        alert.showAndWait();
+      }
     }
-    return Double.parseDouble(valueOptional.get());
   }
 
   private Stock promptForStockSelection() {
@@ -373,7 +408,21 @@ public class MainController {
     TextInputDialog nameDialog = new TextInputDialog(defaultName);
     nameDialog.setHeaderText(headerText);
     Optional<String> result = nameDialog.showAndWait();
-    return result.orElse(null);
+
+    if (result.isEmpty()) {
+      return null;
+    }
+
+    String trimmedResult = result.get().trim();
+    if (trimmedResult.isEmpty()) {
+      Alert alert = new Alert(Alert.AlertType.ERROR);
+      alert.setHeaderText("Invalid Flow Name");
+      alert.setContentText("Flow name cannot be empty. Please enter a valid name.");
+      alert.showAndWait();
+      return null;
+    }
+
+    return trimmedResult;
   }
 
   private FlowType promptForFlowType() {
@@ -384,12 +433,23 @@ public class MainController {
     return result.orElse(null);
   }
 
-  private String promptForFlowFunction() {
-    TextInputDialog functionDialog = new TextInputDialog("0.1 * Rabbits");
-    functionDialog.setHeaderText("Enter flow rate or function:");
-    functionDialog.setContentText("Example: 0.1 * Rabbits");
-    Optional<String> result = functionDialog.showAndWait();
-    return result.orElse(null);
+  private String promptForFlowFunction(FlowType type, String stockName, String currentFunction) {
+    if (stocks.isEmpty()) {
+      Alert alert = new Alert(Alert.AlertType.WARNING);
+      alert.setHeaderText("No Stocks Available");
+      alert.setContentText("Please add stocks before defining a flow function.");
+      alert.showAndWait();
+      return null;
+    }
+
+    List<String> validNames = stocks.stream().map(Stock::getName).toList();
+
+    return FlowFunctionDialog.showDialog(
+        validNames,
+        currentFunction,
+        type,
+        stockName
+    ).orElse(null);
   }
 
   private Color getStockColor(double value, double min, double max) {

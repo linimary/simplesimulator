@@ -32,6 +32,10 @@ public class Flow extends Group {
       return;
     }
 
+    if (function == null || function.trim().isEmpty()) {
+      throw new IllegalArgumentException("Function cannot be null or empty");
+    }
+
     this.stock = stock;
     this.name = name;
     this.type = type;
@@ -50,6 +54,14 @@ public class Flow extends Group {
     lineGroup = new Group(line, label, functionLabel);
     getChildren().add(lineGroup);
 
+    if (functionLabel.getText().length() > 20) {
+      functionLabel.setVisible(false);
+      lineGroup.setOnMouseEntered(event -> functionLabel.setVisible(true));
+      lineGroup.setOnMouseExited(event -> functionLabel.setVisible(false));
+    } else {
+      functionLabel.setVisible(true);
+    }
+
     updatePosition();
 
     stock.layoutXProperty().addListener((obs, oldX, newX) -> updatePosition());
@@ -67,13 +79,13 @@ public class Flow extends Group {
     double startX, startY, endX, endY;
 
     if (type == FlowType.INPUT) {
-      startX = stockX - 50;
+      startX = stockX - 80;
       startY = stockY + stockHeight / 2;
       endX = stockX;
     } else {
       startX = stockX + stockWidth;
       startY = stockY + stockHeight / 2;
-      endX = stockX + stockWidth + 50;
+      endX = stockX + stockWidth + 80;
     }
     endY = startY;
 
@@ -87,8 +99,8 @@ public class Flow extends Group {
     label.setX(midX - label.getLayoutBounds().getWidth() / 2);
     label.setY(midY - label.getLayoutBounds().getHeight() / 2);
 
-    functionLabel.setX(midX - functionLabel.getLayoutBounds().getWidth() / 2);
-    functionLabel.setY(midY + 10);
+    functionLabel.setX(startX);
+    functionLabel.setY(startY + 10);
 
     lineGroup.setLayoutX(0);
     lineGroup.setLayoutY(0);
@@ -127,6 +139,15 @@ public class Flow extends Group {
   public void setFunction(String function) {
     this.function = function;
     functionLabel.setText(function);
+
+    functionLabel.setVisible(functionLabel.getText().length() <= 20);
+
+    lineGroup.setOnMouseEntered(event -> functionLabel.setVisible(true));
+    lineGroup.setOnMouseExited(event -> {
+      if (functionLabel.getText().length() > 20) {
+        functionLabel.setVisible(false);
+      }
+    });
   }
 
   public void setName(String name) {

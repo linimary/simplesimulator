@@ -7,6 +7,7 @@ import com.example.simplesimulator.model.Flow;
 import com.example.simplesimulator.model.FlowType;
 import com.example.simplesimulator.model.Relation;
 import com.example.simplesimulator.model.Stock;
+import com.example.simplesimulator.ui.CoefficientEditor;
 import com.example.simplesimulator.ui.FlowFunctionDialog;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -63,7 +64,10 @@ public class MainController {
 
   @FXML
   private Button addFlowButton;
+  @FXML
+  private Button addCoefficientButton;
 
+  private Node selectedNode = null;
   private ObservableList<Stock> stocks = FXCollections.observableArrayList();
   private List<Coefficient> coefficients = new ArrayList<>();
   private List<Flow> flows = new ArrayList<>();
@@ -72,6 +76,7 @@ public class MainController {
   @FXML
   public void initialize() {
     tableView.getColumns().clear();
+    addCoefficientButton.setDisable(true);
 
     NumberAxis yAxis = (NumberAxis) lineChart.getYAxis();
     yAxis.setAutoRanging(false);
@@ -80,6 +85,14 @@ public class MainController {
     yAxis.setTickUnit(500);
 
     addFlowButton.disableProperty().bind(Bindings.isEmpty(stocks));
+
+    diagramPane.setOnMouseClicked(e -> {
+      if (selectedNode != null) {
+        removeHighlight(selectedNode);
+        selectedNode = null;
+        addCoefficientButton.setDisable(true);
+      }
+    });
   }
 
   @FXML
@@ -155,9 +168,16 @@ public class MainController {
 
   @FXML
   public void addCoefficient() {
-    Circle coef = new Circle(60, 60, 15);
-    coef.setStyle("-fx-fill: #c8e6c9; -fx-stroke: #2e7d32; -fx-stroke-width: 2;");
-    canvasPane.getChildren().add(coef);
+    if (selectedNode instanceof Flow flow) {
+      Optional<String> updated = CoefficientEditor.editCoefficients(flow.getFunction(),
+          stocks.stream().map(Stock::getName).toList());
+      updated.ifPresent(flow::setFunction);
+    } else {
+      Alert alert = new Alert(Alert.AlertType.WARNING);
+      alert.setHeaderText("No Flow Selected");
+      alert.setContentText("Please select a flow to edit its coefficients.");
+      alert.showAndWait();
+    }
   }
 
   @FXML
@@ -182,6 +202,26 @@ public class MainController {
     alert.setHeaderText(null);
     alert.setContentText("Click on an element to delete (to be implemented)");
     alert.showAndWait();
+  }
+
+  private void highlightNode(Node node) {
+    if (node instanceof Stock stock) {
+      stock.getRectangle().setStroke(Color.RED);
+      stock.getRectangle().setStrokeWidth(2);
+    } else if (node instanceof Flow flow) {
+      flow.getLine().setStroke(Color.RED);
+      flow.getLine().setStrokeWidth(3);
+    }
+  }
+
+  private void removeHighlight(Node node) {
+    if (node instanceof Stock stock) {
+      stock.getRectangle().setStroke(Color.BLACK);
+      stock.getRectangle().setStrokeWidth(1);
+    } else if (node instanceof Flow flow) {
+      flow.getLine().setStroke(Color.BLACK);
+      flow.getLine().setStrokeWidth(3);
+    }
   }
 
   @FXML
@@ -303,6 +343,15 @@ public class MainController {
       if (e.getClickCount() == 2) {
         editAction.run();
       }
+
+      e.consume();
+      if (selectedNode != null) {
+        removeHighlight(selectedNode);
+      }
+
+      selectedNode = node;
+      highlightNode(selectedNode);
+      addCoefficientButton.setDisable(!(selectedNode instanceof Flow));
     });
   }
 

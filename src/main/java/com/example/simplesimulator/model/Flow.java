@@ -169,4 +169,8 @@ public class Flow extends Group {
   public Stock getStock() {
     return stock;
   }
+
+  public Line getLine() {
+    return line;
+  }
 }

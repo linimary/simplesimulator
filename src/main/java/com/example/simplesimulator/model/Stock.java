@@ -21,7 +21,7 @@ public class Stock extends Group {
     this.name = name;
     this.initialValue = initialValue;
 
-    rectangle = new Rectangle(70, 40, Color.LIGHTGREEN);
+    rectangle = new Rectangle(70, 40, Color.LIGHTGREY);
     rectangle.setStroke(Color.BLACK);
     rectangle.setArcWidth(8);
     rectangle.setArcHeight(8);

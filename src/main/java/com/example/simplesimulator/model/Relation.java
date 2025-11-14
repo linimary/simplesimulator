@@ -5,6 +5,7 @@ import javafx.scene.Node;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.input.MouseButton;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.QuadCurve;
 
@@ -128,7 +129,7 @@ public class Relation extends Group {
   }
 
   private double getNodeCenterX(Node node) {
-    if (node instanceof javafx.scene.shape.Circle c) {
+    if (node instanceof Circle c) {
       return c.getCenterX() + node.getLayoutX();
     } else {
       return node.getLayoutX() + node.getBoundsInParent().getWidth() / 2;
@@ -136,7 +137,7 @@ public class Relation extends Group {
   }
 
   private double getNodeCenterY(Node node) {
-    if (node instanceof javafx.scene.shape.Circle c) {
+    if (node instanceof Circle c) {
       return c.getCenterY() + node.getLayoutY();
     } else {
       return node.getLayoutY() + node.getBoundsInParent().getHeight() / 2;

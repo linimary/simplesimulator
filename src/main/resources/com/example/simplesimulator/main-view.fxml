@@ -20,7 +20,7 @@
       <Button text="Stock" onAction="#addStock"/>
       <Button fx:id="addFlowButton" text="Flow" onAction="#addFlow"/>
       <Button fx:id="addCoefficientButton" text="Coefficient" onAction="#addCoefficient"/>
-      <Button text="Relation" onAction="#addRelation"/>
+      <Button fx:id="addRelationButton" text="Relation" onAction="#addRelation"/>
       <Separator orientation="VERTICAL"/>
       <Button text="Select" onAction="#selectTool"/>
       <Button text="Delete" onAction="#deleteTool"/>

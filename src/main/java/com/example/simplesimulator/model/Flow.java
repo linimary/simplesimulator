@@ -4,7 +4,6 @@ import java.util.Map;
 import javafx.scene.Group;
 import javafx.scene.control.Alert;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
 import javafx.scene.text.Text;
 import net.objecthunter.exp4j.Expression;
@@ -28,7 +27,7 @@ public class Flow extends Group {
 
   private Group lineGroup;
 
-  private Circle flowNode;
+  private Coefficient coefficient;
 
   public Flow(Stock stock, String name, FlowType type, String function) {
     if (isFlowTypeAlreadyExists(stock, type)) {
@@ -53,11 +52,9 @@ public class Flow extends Group {
 
     functionLabel = new Text(function);
     functionLabel.setStyle("-fx-font-size: 9px; -fx-fill: #555;");
-    flowNode = new Circle(7, Color.WHITE);
-    flowNode.setStroke(Color.BLACK);
-    flowNode.setStrokeWidth(2);
 
-    lineGroup = new Group(line, label, functionLabel, flowNode);
+    coefficient = new Coefficient(name + "_coef", 0, 0);
+    lineGroup = new Group(line, label, functionLabel, coefficient);
     getChildren().add(lineGroup);
 
     if (functionLabel.getText().length() > 20) {
@@ -85,13 +82,13 @@ public class Flow extends Group {
     double startX, startY, endX, endY;
 
     if (type == FlowType.INPUT) {
-      startX = stockX - 80;
+      startX = stockX - 100;
       startY = stockY + stockHeight / 2;
       endX = stockX;
     } else {
       startX = stockX + stockWidth;
       startY = stockY + stockHeight / 2;
-      endX = stockX + stockWidth + 80;
+      endX = stockX + stockWidth + 100;
     }
     endY = startY;
 
@@ -103,9 +100,9 @@ public class Flow extends Group {
     double midX = (startX + endX) / 2;
     double midY = (startY + endY) / 2;
     label.setX(midX - label.getLayoutBounds().getWidth() / 2);
-    label.setY(midY - label.getLayoutBounds().getHeight() / 2 - 3);
-    flowNode.setCenterX(midX);
-    flowNode.setCenterY(midY);
+    label.setY(midY - label.getLayoutBounds().getHeight() / 2 - 15);
+    coefficient.setCenterX(midX);
+    coefficient.setCenterY(midY);
 
     functionLabel.setX(startX + 3);
     functionLabel.setY(startY + 17);
@@ -182,7 +179,7 @@ public class Flow extends Group {
     return line;
   }
 
-  public Circle getFlowNode() {
-    return flowNode;
+  public Coefficient getCoefficient() {
+    return coefficient;
   }
 }

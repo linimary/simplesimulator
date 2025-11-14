@@ -1,39 +1,164 @@
 package com.example.simplesimulator.model;
 
-import javafx.scene.shape.Line;
+import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.control.TextInputDialog;
+import javafx.scene.input.MouseButton;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Polygon;
+import javafx.scene.shape.QuadCurve;
 
-public class Relation {
+public class Relation extends Group {
 
-  private Stock stock;
-  private Coefficient coefficient;
-  private Line connection;
+  private Node source;
+  private Node target;
 
-  public Relation(Stock stock, Coefficient coefficient) {
-    this.stock = stock;
-    this.coefficient = coefficient;
+  private QuadCurve curve;
+  private Polygon arrowHead;
+
+  private double curveFactor = 0.6;
+
+  public Relation(Node source, Node target) {
+    this.source = source;
+    this.target = target;
+
+    curve = new QuadCurve();
+    curve.setStroke(Color.BLUE);
+    curve.setStrokeWidth(2);
+    curve.setFill(Color.TRANSPARENT);
+
+    arrowHead = new Polygon();
+    arrowHead.setFill(Color.BLUE);
+
+    curve.setMouseTransparent(false);
+    arrowHead.setMouseTransparent(false);
+
+    this.setPickOnBounds(false);
+
+    getChildren().addAll(curve, arrowHead);
+
+    this.setOnMouseClicked(e -> {
+      if (e.getButton() == MouseButton.SECONDARY) {
+        TextInputDialog dialog = new TextInputDialog(Double.toString(curveFactor));
+        dialog.setTitle("Set Curve Factor");
+        dialog.setHeaderText("Adjust Curve Height");
+        dialog.setContentText("Enter new curve factor (0 = straight, 1 = very curved):");
+
+        dialog.showAndWait().ifPresent(input -> {
+          try {
+            double factor = Double.parseDouble(input);
+            setCurveFactor(factor);
+          } catch (NumberFormatException ex) {
+            System.err.println("Invalid number: " + input);
+          }
+        });
+        e.consume();
+      }
+    });
+
+    updatePosition();
+
+    source.layoutXProperty().addListener((obs, oldVal, newVal) -> updatePosition());
+    source.layoutYProperty().addListener((obs, oldVal, newVal) -> updatePosition());
+    target.layoutXProperty().addListener((obs, oldVal, newVal) -> updatePosition());
+    target.layoutYProperty().addListener((obs, oldVal, newVal) -> updatePosition());
   }
 
-  public Stock getStock() {
-    return stock;
+  private void updatePosition() {
+    double startX = getNodeCenterX(source);
+    double startY = getNodeCenterY(source);
+    double endX = getNodeCenterX(target);
+    double endY = getNodeCenterY(target);
+
+    double midX = (startX + endX) / 2;
+    double midY = (startY + endY) / 2;
+
+    double dx = endX - startX;
+    double dy = endY - startY;
+
+    double offsetX = -dy * curveFactor;
+    double offsetY = dx * curveFactor;
+
+    if (offsetY > 0) {
+      offsetY = -offsetY;
+    }
+    if (offsetX > 0) {
+      offsetX = -offsetX;
+    }
+
+    double controlX = midX + offsetX;
+    double controlY = midY + offsetY;
+
+    curve.setStartX(startX);
+    curve.setStartY(startY);
+    curve.setEndX(endX);
+    curve.setEndY(endY);
+    curve.setControlX(controlX);
+    curve.setControlY(controlY);
+
+    updateArrowHead();
   }
 
-  public void setStock(Stock stock) {
-    this.stock = stock;
+  private void updateArrowHead() {
+    double radius = 7;
+
+    double dx = curve.getEndX() - curve.getControlX();
+    double dy = curve.getEndY() - curve.getControlY();
+    double length = Math.sqrt(dx * dx + dy * dy);
+
+    double unitX = dx / length;
+    double unitY = dy / length;
+
+    double arrowTipX = curve.getEndX() - unitX * radius;
+    double arrowTipY = curve.getEndY() - unitY * radius;
+
+    double angle = Math.atan2(dy, dx);
+
+    double arrowLength = 10;
+    double arrowWidth = 6;
+
+    double x1 = arrowTipX - arrowLength * Math.cos(angle) + arrowWidth * Math.sin(angle);
+    double y1 = arrowTipY - arrowLength * Math.sin(angle) - arrowWidth * Math.cos(angle);
+
+    double x2 = arrowTipX - arrowLength * Math.cos(angle) - arrowWidth * Math.sin(angle);
+    double y2 = arrowTipY - arrowLength * Math.sin(angle) + arrowWidth * Math.cos(angle);
+
+    arrowHead.getPoints().clear();
+    arrowHead.getPoints().addAll(arrowTipX, arrowTipY, x1, y1, x2, y2);
   }
 
-  public Coefficient getCoefficient() {
-    return coefficient;
+  private double getNodeCenterX(Node node) {
+    if (node instanceof javafx.scene.shape.Circle c) {
+      return c.getCenterX() + node.getLayoutX();
+    } else {
+      return node.getLayoutX() + node.getBoundsInParent().getWidth() / 2;
+    }
   }
 
-  public void setCoefficient(Coefficient coefficient) {
-    this.coefficient = coefficient;
+  private double getNodeCenterY(Node node) {
+    if (node instanceof javafx.scene.shape.Circle c) {
+      return c.getCenterY() + node.getLayoutY();
+    } else {
+      return node.getLayoutY() + node.getBoundsInParent().getHeight() / 2;
+    }
   }
 
-  public Line getConnection() {
-    return connection;
+  public Node getSource() {
+    return source;
   }
 
-  public void setConnection(Line connection) {
-    this.connection = connection;
+  public Node getTarget() {
+    return target;
+  }
+
+  public void dispose() {
+    source = null;
+    target = null;
+  }
+
+  public void setCurveFactor(double factor) {
+    this.curveFactor = factor;
+    updatePosition();
   }
 }
+

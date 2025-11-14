@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -32,7 +33,7 @@ public class FlowFunctionDialog extends Dialog<String> {
     getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
     Button okButton = (Button) getDialogPane().lookupButton(ButtonType.OK);
-    okButton.addEventFilter(javafx.event.ActionEvent.ACTION, e -> {
+    okButton.addEventFilter(ActionEvent.ACTION, e -> {
       String expr = functionField.getText().trim();
       if (!ExpressionValidator.isValidExpression(expr, validStockNames)) {
         e.consume();

@@ -28,6 +28,7 @@ import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.chart.XYChart.Series;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceDialog;
@@ -196,10 +197,8 @@ public class MainController {
           stocks.stream().map(Stock::getName).toList());
       updated.ifPresent(flow::setFunction);
     } else {
-      Alert alert = new Alert(Alert.AlertType.WARNING);
-      alert.setHeaderText("No Flow Selected");
-      alert.setContentText("Please select a flow to edit its coefficients.");
-      alert.showAndWait();
+      showAlert(Alert.AlertType.WARNING, "No Flow Selected",
+          "Please select a flow to edit its coefficients.");
     }
   }
 
@@ -221,19 +220,15 @@ public class MainController {
 
   @FXML
   public void selectTool() {
-    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-    alert.setHeaderText(null);
-    alert.setContentText("Selection tool activated");
-    alert.showAndWait();
+    showAlert(Alert.AlertType.INFORMATION, null,
+        "Selection tool activated.");
   }
 
   @FXML
   public void deleteTool() {
     if (selectedNode == null) {
-      Alert alert = new Alert(Alert.AlertType.INFORMATION);
-      alert.setHeaderText(null);
-      alert.setContentText("No element is selected to delete.");
-      alert.showAndWait();
+      showAlert(Alert.AlertType.INFORMATION, null,
+          "No element is selected to delete.");
       return;
     }
 
@@ -309,18 +304,14 @@ public class MainController {
     tableView.getColumns().clear();
 
     if (stocks.isEmpty()) {
-      Alert alert = new Alert(Alert.AlertType.WARNING);
-      alert.setHeaderText("No Stocks Found");
-      alert.setContentText("Please add at least one stock before running the simulation.");
-      alert.showAndWait();
+      showAlert(AlertType.WARNING, "No Stocks Found",
+          "Please add at least one stock before running the simulation.");
       return;
     }
 
     if (flows.isEmpty()) {
-      Alert alert = new Alert(Alert.AlertType.WARNING);
-      alert.setHeaderText("No Flows Found");
-      alert.setContentText("Please add at least one flow before running the simulation.");
-      alert.showAndWait();
+      showAlert(AlertType.WARNING, "No Flows Found",
+          "Please add at least one flow before running the simulation.");
       return;
     }
 
@@ -378,11 +369,15 @@ public class MainController {
 
       yAxis.setLowerBound(minY > 0 ? 0 : Math.floor(minY / tickUnit) * tickUnit);
       double calculatedUpperBound = Math.ceil(maxY / tickUnit) * tickUnit;
-      yAxis.setUpperBound(calculatedUpperBound);
+      double additionalUpperBound = tickUnit * 4;
+      yAxis.setUpperBound(
+          calculatedUpperBound + (calculatedUpperBound < additionalUpperBound ? additionalUpperBound
+              : 0));
       yAxis.setTickUnit(tickUnit);
     }
 
     Platform.runLater(() -> {
+      lineChart.getData().clear();
       lineChart.getData().addAll(seriesMap.values());
     });
 
@@ -513,10 +508,8 @@ public class MainController {
     }
 
     if (!isValidRelation(sourceNode, targetNode)) {
-      Alert alert = new Alert(Alert.AlertType.ERROR);
-      alert.setHeaderText("Invalid Relation");
-      alert.setContentText("This connection is not allowed.");
-      alert.showAndWait();
+      showAlert(Alert.AlertType.ERROR, "Invalid Relation",
+          "This connection is not allowed.");
       return;
     }
 
@@ -631,13 +624,16 @@ public class MainController {
       target = createStock(name, value);
     }
 
-    promptForMinAndMaxValues(target);
+    if (!promptForMinAndMaxValues(target)) {
+      return null;
+    }
 
     return target;
   }
 
   private String promptForStockName(Stock existingStock) {
     String initialName = existingStock != null ? existingStock.getName() : "Rabbits";
+
     while (true) {
       TextInputDialog nameDialog = new TextInputDialog(initialName);
       nameDialog.setHeaderText(existingStock != null ? "Edit stock name:" : "Enter stock name:");
@@ -645,13 +641,12 @@ public class MainController {
       if (nameOptional.isEmpty()) {
         return null;
       }
+
       String name = nameOptional.get().trim();
 
       if (name.isEmpty()) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setHeaderText("Invalid Stock Name");
-        alert.setContentText("Stock name cannot be empty. Please enter a valid name.");
-        alert.showAndWait();
+        showAlert(Alert.AlertType.ERROR, "Invalid Stock Name",
+            "Stock name cannot be empty. Please enter a valid name.");
         continue;
       }
 
@@ -667,19 +662,18 @@ public class MainController {
 
   private boolean isDuplicateStockName(String name) {
     if (stocks.stream().anyMatch(stock -> stock.getName().equals(name))) {
-      Alert alert = new Alert(Alert.AlertType.ERROR);
-      alert.setHeaderText("Duplicate Stock Name");
-      alert.setContentText(
+      showAlert(Alert.AlertType.ERROR, "Duplicate Stock Name",
           "A stock with the name \"" + name + "\" already exists. Please choose a different name.");
-      alert.showAndWait();
       return true;
     }
+
     return false;
   }
 
   private Double promptForStockValue(Stock existingStock) {
     String initialValue =
         existingStock != null ? String.valueOf(existingStock.getInitialValue()) : "1000";
+
     while (true) {
       TextInputDialog valueDialog = new TextInputDialog(initialValue);
       valueDialog.setHeaderText(
@@ -692,10 +686,8 @@ public class MainController {
       try {
         return Double.parseDouble(valueOptional.get());
       } catch (NumberFormatException e) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setHeaderText("Invalid Value");
-        alert.setContentText("Please enter a valid numeric value.");
-        alert.showAndWait();
+        showAlert(Alert.AlertType.ERROR, "Invalid Value",
+            "Please enter a valid numeric value.");
       }
     }
   }
@@ -719,10 +711,8 @@ public class MainController {
 
     String trimmedResult = result.get().trim();
     if (trimmedResult.isEmpty()) {
-      Alert alert = new Alert(Alert.AlertType.ERROR);
-      alert.setHeaderText("Invalid Flow Name");
-      alert.setContentText("Flow name cannot be empty. Please enter a valid name.");
-      alert.showAndWait();
+      showAlert(Alert.AlertType.ERROR, "Invalid Flow Name",
+          "Flow name cannot be empty. Please enter a valid name.");
       return null;
     }
 
@@ -739,10 +729,8 @@ public class MainController {
 
   private String promptForFlowFunction(FlowType type, String stockName, String currentFunction) {
     if (stocks.isEmpty()) {
-      Alert alert = new Alert(Alert.AlertType.WARNING);
-      alert.setHeaderText("No Stocks Available");
-      alert.setContentText("Please add stocks before defining a flow function.");
-      alert.showAndWait();
+      showAlert(Alert.AlertType.WARNING, "No Stocks Available",
+          "Please add stocks before defining a flow function.");
       return null;
     }
 
@@ -756,28 +744,74 @@ public class MainController {
     ).orElse(null);
   }
 
-  private void promptForMinAndMaxValues(Stock stock) {
-    TextInputDialog minDialog = new TextInputDialog(
-        stock.getMinValue() == Double.NEGATIVE_INFINITY ? "" : Double.toString(stock.getMinValue())
-    );
-    minDialog.setHeaderText("Enter MIN allowed value for " + stock.getName() + ":");
-    Optional<String> minOpt = minDialog.showAndWait();
-    minOpt.ifPresent(str -> {
-      if (!str.isBlank()) {
-        stock.setMinValue(Double.parseDouble(str));
-      }
-    });
+  private boolean promptForMinAndMaxValues(Stock stock) {
+    double minValue;
 
-    TextInputDialog maxDialog = new TextInputDialog(
-        stock.getMaxValue() == Double.POSITIVE_INFINITY ? "" : Double.toString(stock.getMaxValue())
-    );
-    maxDialog.setHeaderText("Enter MAX allowed value for " + stock.getName() + ":");
-    Optional<String> maxOpt = maxDialog.showAndWait();
-    maxOpt.ifPresent(str -> {
-      if (!str.isBlank()) {
-        stock.setMaxValue(Double.parseDouble(str));
+    while (true) {
+      var minDialog = new TextInputDialog(
+          stock.getMinValue() == Double.NEGATIVE_INFINITY ? ""
+              : Double.toString(stock.getMinValue())
+      );
+
+      minDialog.setHeaderText("Enter MIN allowed value for " + stock.getName() + ":");
+      Optional<String> minOpt = minDialog.showAndWait();
+      if (minOpt.isEmpty()) {
+        return false;
       }
-    });
+
+      String minInput = minOpt.get().trim();
+      if (minInput.isBlank()) {
+        showAlert(Alert.AlertType.ERROR, "Invalid Input",
+            "MIN value is required. Please enter a valid number.");
+        continue;
+      }
+
+      try {
+        minValue = Double.parseDouble(minInput);
+        break;
+      } catch (NumberFormatException e) {
+        showAlert(Alert.AlertType.ERROR, "Invalid Input",
+            "Please enter a valid numeric value for MIN.");
+      }
+    }
+
+    double maxValue;
+    while (true) {
+      var maxDialog = new TextInputDialog(
+          stock.getMaxValue() == Double.POSITIVE_INFINITY ? ""
+              : Double.toString(stock.getMaxValue())
+      );
+
+      maxDialog.setHeaderText("Enter MAX allowed value for " + stock.getName() + ":");
+      Optional<String> maxOpt = maxDialog.showAndWait();
+      if (maxOpt.isEmpty()) {
+        return false;
+      }
+
+      String maxInput = maxOpt.get().trim();
+      if (maxInput.isBlank()) {
+        showAlert(Alert.AlertType.ERROR, "Invalid Input",
+            "MAX value is required. Please enter a valid number.");
+        continue;
+      }
+
+      try {
+        maxValue = Double.parseDouble(maxInput);
+        if (maxValue <= minValue) {
+          showAlert(Alert.AlertType.ERROR, "Invalid Input",
+              "MAX value must be greater than MIN value.");
+          continue;
+        }
+        break;
+      } catch (NumberFormatException e) {
+        showAlert(Alert.AlertType.ERROR, "Invalid Input",
+            "Please enter a valid numeric value for MAX.");
+      }
+    }
+
+    stock.setMinValue(minValue);
+    stock.setMaxValue(maxValue);
+    return true;
   }
 
   private void setStockColor(List<Result> results) {
@@ -785,7 +819,13 @@ public class MainController {
       double finalValue = results.get(results.size() - 1).get(stock.getName());
 
       Color color;
-      if (finalValue < stock.getMinValue()) {
+      if (Double.isNaN(finalValue)) {
+        color = Color.GRAY;
+      } else if (finalValue == Double.POSITIVE_INFINITY) {
+        color = Color.RED;
+      } else if (finalValue == Double.NEGATIVE_INFINITY) {
+        color = Color.YELLOW;
+      } else if (finalValue < stock.getMinValue()) {
         color = Color.YELLOW;
       } else if (finalValue > stock.getMaxValue()) {
         color = Color.RED;
@@ -795,5 +835,12 @@ public class MainController {
 
       stock.getRectangle().setFill(color);
     }
+  }
+
+  private void showAlert(Alert.AlertType type, String header, String content) {
+    Alert alert = new Alert(type);
+    alert.setHeaderText(header);
+    alert.setContentText(content);
+    alert.showAndWait();
   }
 }

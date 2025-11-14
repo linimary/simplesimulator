@@ -62,6 +62,8 @@ public class Relation extends Group {
   }
 
   private void updatePosition() {
+    if (source == null || target == null) return;
+
     double startX = getNodeCenterX(source);
     double startY = getNodeCenterY(source);
     double endX = getNodeCenterX(target);
@@ -148,13 +150,25 @@ public class Relation extends Group {
   }
 
   public void select() {
-    curve.setStroke(Color.RED);
-    curve.setStrokeWidth(3);
+    this.getChildren().forEach(node -> {
+      if (node instanceof QuadCurve) {
+        ((QuadCurve) node).setStroke(Color.RED);
+        ((QuadCurve) node).setStrokeWidth(3);
+      } else if (node instanceof Polygon) {
+        ((Polygon) node).setFill(Color.RED);
+      }
+    });
   }
 
   public void deselect() {
-    curve.setStroke(Color.BLUE);
-    curve.setStrokeWidth(2);
+    this.getChildren().forEach(node -> {
+      if (node instanceof QuadCurve) {
+        ((QuadCurve) node).setStroke(Color.BLUE);
+        ((QuadCurve) node).setStrokeWidth(2);
+      } else if (node instanceof Polygon) {
+        ((Polygon) node).setFill(Color.BLUE);
+      }
+    });
   }
 
   public Node getSource() {

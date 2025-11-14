@@ -17,6 +17,9 @@ public class Stock extends Group {
 
   private List<Flow> flows = new ArrayList<>();
 
+  private double minValue = Double.NEGATIVE_INFINITY;
+  private double maxValue = Double.POSITIVE_INFINITY;
+
   public Stock(String name, double initialValue, double x, double y) {
     this.name = name;
     this.initialValue = initialValue;
@@ -42,6 +45,23 @@ public class Stock extends Group {
     setLayoutY(y);
   }
 
+  public void setInitialValue(double initialValue) {
+    this.initialValue = initialValue;
+    valueLabel.setText(String.valueOf(initialValue));
+  }
+
+  public boolean hasFlowOfType(FlowType type) {
+    return flows.stream().anyMatch(flow -> flow.getType() == type);
+  }
+
+  public void addFlow(Flow flow) {
+    flows.add(flow);
+  }
+
+  public void removeFlow(Flow flow) {
+    flows.remove(flow);
+  }
+
   public Rectangle getRectangle() {
     return rectangle;
   }
@@ -59,17 +79,20 @@ public class Stock extends Group {
     nameLabel.setText(name);
   }
 
-  public void setInitialValue(double initialValue) {
-    this.initialValue = initialValue;
-    valueLabel.setText(String.valueOf(initialValue));
+  public void setMinValue(double v) {
+    this.minValue = v;
   }
 
-  public boolean hasFlowOfType(FlowType type) {
-    return flows.stream().anyMatch(flow -> flow.getType() == type);
+  public void setMaxValue(double v) {
+    this.maxValue = v;
   }
 
-  public void addFlow(Flow flow) {
-    flows.add(flow);
+  public double getMinValue() {
+    return minValue;
+  }
+
+  public double getMaxValue() {
+    return maxValue;
   }
 
   @Override

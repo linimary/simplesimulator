@@ -34,6 +34,8 @@ import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputDialog;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
@@ -383,6 +385,8 @@ public class MainController {
     Platform.runLater(() -> {
       lineChart.getData().addAll(seriesMap.values());
     });
+
+    setStockColor(results);
   }
 
   @FXML
@@ -416,6 +420,32 @@ public class MainController {
       node.setLayoutX(newX);
       node.setLayoutY(newY);
     });
+
+    node.addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
+      if (e.getClickCount() == 2) {
+        editAction.run();
+        e.consume();
+      }
+    });
+
+    if (node instanceof Relation r) {
+      r.addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
+        if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 1) {
+          if (selectedNode != null) {
+            removeHighlight(selectedNode);
+          }
+
+          selectedNode = r;
+          highlightNode(selectedNode);
+          addCoefficientButton.setDisable(false);
+          deleteButton.setDisable(false);
+
+          e.consume();
+        }
+      });
+
+      return;
+    }
 
     node.setOnMouseClicked(e -> {
       if (e.getClickCount() == 2) {
@@ -505,7 +535,6 @@ public class MainController {
     if (selectedNode != null) {
       removeHighlight(selectedNode);
       selectedNode = null;
-      addCoefficientButton.setDisable(true);
     }
   }
 
@@ -554,18 +583,22 @@ public class MainController {
 
     selectedNode = null;
     addCoefficientButton.setDisable(true);
+    deleteButton.setDisable(true);
   }
 
   private void deleteFlow(Flow flow) {
-    List<Relation> attachedRelations = relations.stream()
+    List<Relation> attached = relations.stream()
         .filter(
             r -> r.getSource() == flow.getCoefficient() || r.getTarget() == flow.getCoefficient())
         .toList();
-    attachedRelations.forEach(r -> {
+
+    attached.forEach(r -> {
       diagramPane.getChildren().remove(r);
       relations.remove(r);
       r.dispose();
     });
+
+    flow.getStock().removeFlow(flow);
 
     diagramPane.getChildren().remove(flow);
     flows.remove(flow);
@@ -588,13 +621,19 @@ public class MainController {
       return null;
     }
 
+    Stock target;
+
     if (existingStock != null) {
       existingStock.setName(name);
       existingStock.setInitialValue(value);
-      return existingStock;
+      target = existingStock;
     } else {
-      return createStock(name, value);
+      target = createStock(name, value);
     }
+
+    promptForMinAndMaxValues(target);
+
+    return target;
   }
 
   private String promptForStockName(Stock existingStock) {
@@ -717,13 +756,44 @@ public class MainController {
     ).orElse(null);
   }
 
-  private Color getStockColor(double value, double min, double max) {
-    if (value < min) {
-      return Color.YELLOW;
-    } else if (value > max) {
-      return Color.RED;
-    } else {
-      return Color.LIMEGREEN;
+  private void promptForMinAndMaxValues(Stock stock) {
+    TextInputDialog minDialog = new TextInputDialog(
+        stock.getMinValue() == Double.NEGATIVE_INFINITY ? "" : Double.toString(stock.getMinValue())
+    );
+    minDialog.setHeaderText("Enter MIN allowed value for " + stock.getName() + ":");
+    Optional<String> minOpt = minDialog.showAndWait();
+    minOpt.ifPresent(str -> {
+      if (!str.isBlank()) {
+        stock.setMinValue(Double.parseDouble(str));
+      }
+    });
+
+    TextInputDialog maxDialog = new TextInputDialog(
+        stock.getMaxValue() == Double.POSITIVE_INFINITY ? "" : Double.toString(stock.getMaxValue())
+    );
+    maxDialog.setHeaderText("Enter MAX allowed value for " + stock.getName() + ":");
+    Optional<String> maxOpt = maxDialog.showAndWait();
+    maxOpt.ifPresent(str -> {
+      if (!str.isBlank()) {
+        stock.setMaxValue(Double.parseDouble(str));
+      }
+    });
+  }
+
+  private void setStockColor(List<Result> results) {
+    for (var stock : stocks) {
+      double finalValue = results.get(results.size() - 1).get(stock.getName());
+
+      Color color;
+      if (finalValue < stock.getMinValue()) {
+        color = Color.YELLOW;
+      } else if (finalValue > stock.getMaxValue()) {
+        color = Color.RED;
+      } else {
+        color = Color.LIMEGREEN;
+      }
+
+      stock.getRectangle().setFill(color);
     }
   }
 }

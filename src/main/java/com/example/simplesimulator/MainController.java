@@ -36,7 +36,6 @@ import javafx.scene.control.TextInputDialog;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
 
 public class MainController {
 
@@ -66,11 +65,16 @@ public class MainController {
   private Button addFlowButton;
   @FXML
   private Button addCoefficientButton;
+  @FXML
+  private Button addRelationButton;
 
   private Node selectedNode = null;
+  private boolean relationMode = false;
+  private Node relationSource = null;
+
   private ObservableList<Stock> stocks = FXCollections.observableArrayList();
   private List<Coefficient> coefficients = new ArrayList<>();
-  private List<Flow> flows = new ArrayList<>();
+  private ObservableList<Flow> flows = FXCollections.observableArrayList();
   private List<Relation> relations = new ArrayList<>();
 
   @FXML
@@ -85,12 +89,25 @@ public class MainController {
     yAxis.setTickUnit(500);
 
     addFlowButton.disableProperty().bind(Bindings.isEmpty(stocks));
+    addRelationButton.disableProperty().bind(Bindings.isEmpty(stocks).or(Bindings.isEmpty(flows)));
+
+    if (addRelationButton != null) {
+      addRelationButton.setText("Relation");
+    }
 
     diagramPane.setOnMouseClicked(e -> {
       if (selectedNode != null) {
         removeHighlight(selectedNode);
         selectedNode = null;
         addCoefficientButton.setDisable(true);
+      }
+
+      if (relationMode) {
+        relationMode = false;
+        relationSource = null;
+        if (addRelationButton != null) {
+          addRelationButton.setText("Relation");
+        }
       }
     });
   }
@@ -182,10 +199,18 @@ public class MainController {
 
   @FXML
   public void addRelation() {
-    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-    alert.setHeaderText(null);
-    alert.setContentText("Relation tool: connect elements (to be implemented)");
-    alert.showAndWait();
+    relationMode = !relationMode;
+    relationSource = null;
+
+    if (relationMode) {
+      if (addRelationButton != null) {
+        addRelationButton.setText("Relation: Select source");
+      }
+    } else {
+      if (addRelationButton != null) {
+        addRelationButton.setText("Relation");
+      }
+    }
   }
 
   @FXML
@@ -342,6 +367,20 @@ public class MainController {
     node.setOnMouseClicked(e -> {
       if (e.getClickCount() == 2) {
         editAction.run();
+        e.consume();
+        return;
+      }
+
+      Node clickTarget = node;
+
+      if (node instanceof Flow flow) {
+        clickTarget = flow.getCoefficient();
+      }
+
+      if (relationMode) {
+        handleRelationClick(clickTarget);
+        e.consume();
+        return;
       }
 
       e.consume();
@@ -354,6 +393,78 @@ public class MainController {
       addCoefficientButton.setDisable(!(selectedNode instanceof Flow));
     });
   }
+
+  private void handleRelationClick(Node clicked) {
+    if (relationSource == null) {
+      relationSource = clicked;
+      if (selectedNode != null) {
+        removeHighlight(selectedNode);
+      }
+      selectedNode = relationSource;
+      highlightNode(selectedNode);
+      if (addRelationButton != null) {
+        addRelationButton.setText("Relation: Select target");
+      }
+      return;
+    }
+
+    if (clicked == relationSource) {
+      relationSource = null;
+      if (selectedNode != null) {
+        removeHighlight(selectedNode);
+      }
+      selectedNode = null;
+      if (addRelationButton != null) {
+        addRelationButton.setText("Relation");
+      }
+      relationMode = false;
+      return;
+    }
+
+    Node sourceNode = relationSource instanceof Flow f ? f.getCoefficient() : relationSource;
+    Node targetNode = clicked instanceof Flow f ? f.getCoefficient() : clicked;
+
+    if (relationSource instanceof Stock) {
+      sourceNode = relationSource;
+    }
+
+    if (!isValidRelation(sourceNode, targetNode)) {
+      Alert alert = new Alert(Alert.AlertType.ERROR);
+      alert.setHeaderText("Invalid Relation");
+      alert.setContentText("This connection is not allowed.");
+      alert.showAndWait();
+      return;
+    }
+
+    Relation r = new Relation(sourceNode, targetNode);
+    relations.add(r);
+    diagramPane.getChildren().add(0, r);
+
+    relationMode = false;
+    relationSource = null;
+    if (addRelationButton != null) {
+      addRelationButton.setText("Relation");
+    }
+
+    if (selectedNode != null) {
+      removeHighlight(selectedNode);
+      selectedNode = null;
+      addCoefficientButton.setDisable(true);
+    }
+  }
+
+  private boolean isValidRelation(Node source, Node target) {
+    if (source instanceof Stock && target instanceof Coefficient) {
+      return true;
+    }
+
+    if (source instanceof Coefficient && target instanceof Flow) {
+      return true;
+    }
+
+    return source instanceof Coefficient && target instanceof Coefficient;
+  }
+
 
   private Stock createStock(String name, double value) {
     double startX = 50 + Math.random() * 100;

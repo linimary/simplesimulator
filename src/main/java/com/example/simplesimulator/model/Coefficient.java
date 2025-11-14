@@ -1,19 +1,17 @@
 package com.example.simplesimulator.model;
 
-import javafx.scene.shape.Rectangle;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 
-public class Coefficient {
+public class Coefficient extends Circle {
 
   private String name;
-  private double value;
-  private double x, y;
-  private Rectangle rectangle;
 
-  public Coefficient(String name, double value, double x, double y) {
+  public Coefficient(String name, double x, double y) {
+    super(x, y, 7, Color.WHITE);
     this.name = name;
-    this.value = value;
-    this.x = x;
-    this.y = y;
+    setStroke(Color.BLACK);
+    setStrokeWidth(2);
   }
 
   public String getName() {
@@ -22,37 +20,5 @@ public class Coefficient {
 
   public void setName(String name) {
     this.name = name;
-  }
-
-  public double getValue() {
-    return value;
-  }
-
-  public void setValue(double value) {
-    this.value = value;
-  }
-
-  public double getX() {
-    return x;
-  }
-
-  public void setX(double x) {
-    this.x = x;
-  }
-
-  public double getY() {
-    return y;
-  }
-
-  public void setY(double y) {
-    this.y = y;
-  }
-
-  public Rectangle getRectangle() {
-    return rectangle;
-  }
-
-  public void setRectangle(Rectangle rectangle) {
-    this.rectangle = rectangle;
   }
 }

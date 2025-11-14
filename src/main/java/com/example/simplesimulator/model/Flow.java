@@ -145,11 +145,11 @@ public class Flow extends Group {
     this.function = function;
     functionLabel.setText(function);
 
-    functionLabel.setVisible(functionLabel.getText().length() <= 20);
+    functionLabel.setVisible(functionLabel.getText().length() <= 40);
 
     lineGroup.setOnMouseEntered(event -> functionLabel.setVisible(true));
     lineGroup.setOnMouseExited(event -> {
-      if (functionLabel.getText().length() > 20) {
+      if (functionLabel.getText().length() > 40) {
         functionLabel.setVisible(false);
       }
     });

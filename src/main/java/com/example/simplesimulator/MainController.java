@@ -9,6 +9,8 @@ import com.example.simplesimulator.model.Relation;
 import com.example.simplesimulator.model.Stock;
 import com.example.simplesimulator.ui.CoefficientEditor;
 import com.example.simplesimulator.ui.FlowFunctionDialog;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -21,8 +23,10 @@ import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.embed.swing.SwingFXUtils;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
@@ -35,11 +39,14 @@ import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputDialog;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
+import javafx.stage.FileChooser;
+import javax.imageio.ImageIO;
 
 public class MainController {
 
@@ -219,12 +226,6 @@ public class MainController {
   }
 
   @FXML
-  public void selectTool() {
-    showAlert(Alert.AlertType.INFORMATION, null,
-        "Selection tool activated.");
-  }
-
-  @FXML
   public void deleteTool() {
     if (selectedNode == null) {
       showAlert(Alert.AlertType.INFORMATION, null,
@@ -394,6 +395,50 @@ public class MainController {
     alert.showAndWait();
   }
 
+  @FXML
+  public void resetCanvas() {
+    diagramPane.getChildren().clear();
+    stocks.clear();
+    flows.clear();
+    relations.clear();
+    selectedNode = null;
+
+    tableView.getItems().clear();
+    tableView.getColumns().clear();
+
+    lineChart.getData().clear();
+
+    addCoefficientButton.setDisable(true);
+    deleteButton.setDisable(true);
+
+    showAlert(Alert.AlertType.INFORMATION, "Reset Complete",
+        "Canvas, table, and chart have been cleared.");
+  }
+
+  @FXML
+  public void exportSnapshot() {
+    WritableImage snapshot = canvasPane.snapshot(new SnapshotParameters(), null);
+
+    FileChooser fileChooser = new FileChooser();
+    fileChooser.getExtensionFilters().add(
+        new FileChooser.ExtensionFilter("PNG files (*.png)", "*.png")
+    );
+    fileChooser.setInitialFileName("simulation_snapshot.png");
+    File file = fileChooser.showSaveDialog(canvasPane.getScene().getWindow());
+
+    if (file != null) {
+      try {
+        ImageIO.write(SwingFXUtils.fromFXImage(snapshot, null), "png", file);
+        showAlert(Alert.AlertType.INFORMATION, "Export Successful",
+            "Snapshot saved as:\n" + file.getAbsolutePath());
+      } catch (IOException e) {
+        e.printStackTrace();
+        showAlert(Alert.AlertType.ERROR, "Export Failed",
+            "Could not save snapshot: " + e.getMessage());
+      }
+    }
+  }
+
   private <T extends Node> void makeInteractive(T node, Pane parentPane, Runnable editAction) {
     node.setOnMousePressed(e -> {
       double offsetX = e.getX();
@@ -414,13 +459,6 @@ public class MainController {
 
       node.setLayoutX(newX);
       node.setLayoutY(newY);
-    });
-
-    node.addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
-      if (e.getClickCount() == 2) {
-        editAction.run();
-        e.consume();
-      }
     });
 
     if (node instanceof Relation r) {

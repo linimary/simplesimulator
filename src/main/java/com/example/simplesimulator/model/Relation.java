@@ -58,11 +58,7 @@ public class Relation extends Group {
     });
 
     updatePosition();
-
-    source.layoutXProperty().addListener((obs, oldVal, newVal) -> updatePosition());
-    source.layoutYProperty().addListener((obs, oldVal, newVal) -> updatePosition());
-    target.layoutXProperty().addListener((obs, oldVal, newVal) -> updatePosition());
-    target.layoutYProperty().addListener((obs, oldVal, newVal) -> updatePosition());
+    addNodeListeners();
   }
 
   private void updatePosition() {
@@ -142,6 +138,23 @@ public class Relation extends Group {
     } else {
       return node.getLayoutY() + node.getBoundsInParent().getHeight() / 2;
     }
+  }
+
+  private void addNodeListeners() {
+    source.layoutXProperty().addListener((obs, oldV, newV) -> updatePosition());
+    source.layoutYProperty().addListener((obs, oldV, newV) -> updatePosition());
+    target.layoutXProperty().addListener((obs, oldV, newV) -> updatePosition());
+    target.layoutYProperty().addListener((obs, oldV, newV) -> updatePosition());
+  }
+
+  public void select() {
+    curve.setStroke(Color.RED);
+    curve.setStrokeWidth(3);
+  }
+
+  public void deselect() {
+    curve.setStroke(Color.BLUE);
+    curve.setStrokeWidth(2);
   }
 
   public Node getSource() {

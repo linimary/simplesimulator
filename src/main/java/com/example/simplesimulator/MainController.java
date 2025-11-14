@@ -29,6 +29,7 @@ import javafx.scene.chart.XYChart;
 import javafx.scene.chart.XYChart.Series;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -67,6 +68,8 @@ public class MainController {
   private Button addCoefficientButton;
   @FXML
   private Button addRelationButton;
+  @FXML
+  private Button deleteButton;
 
   private Node selectedNode = null;
   private boolean relationMode = false;
@@ -81,6 +84,7 @@ public class MainController {
   public void initialize() {
     tableView.getColumns().clear();
     addCoefficientButton.setDisable(true);
+    deleteButton.setDisable(true);
 
     NumberAxis yAxis = (NumberAxis) lineChart.getYAxis();
     yAxis.setAutoRanging(false);
@@ -223,10 +227,55 @@ public class MainController {
 
   @FXML
   public void deleteTool() {
-    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-    alert.setHeaderText(null);
-    alert.setContentText("Click on an element to delete (to be implemented)");
-    alert.showAndWait();
+    if (selectedNode == null) {
+      Alert alert = new Alert(Alert.AlertType.INFORMATION);
+      alert.setHeaderText(null);
+      alert.setContentText("No element is selected to delete.");
+      alert.showAndWait();
+      return;
+    }
+
+    String objectType;
+    String objectName;
+
+    if (selectedNode instanceof Stock stock) {
+      objectType = "Stock";
+      objectName = stock.getName();
+    } else if (selectedNode instanceof Flow flow) {
+      objectType = "Flow";
+      objectName = flow.getName();
+    } else if (selectedNode instanceof Relation relation) {
+      objectType = "Relation";
+      objectName =
+          "from " + getNodeName(relation.getSource()) + " to " + getNodeName(relation.getTarget());
+    } else {
+      objectType = "Object";
+      objectName = "selected";
+    }
+
+    Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+    confirm.setTitle("Delete Confirmation");
+    confirm.setHeaderText("Are you sure you want to delete this " + objectType + "?");
+    confirm.setContentText(objectName);
+
+    Optional<ButtonType> result = confirm.showAndWait();
+
+    if (result.isPresent() && result.get() == ButtonType.OK) {
+      deleteSelected();
+    }
+  }
+
+  private String getNodeName(Node node) {
+    if (node instanceof Stock s) {
+      return s.getName();
+    }
+    if (node instanceof Flow f) {
+      return f.getName();
+    }
+    if (node instanceof Relation r) {
+      return "relation";
+    }
+    return "object";
   }
 
   private void highlightNode(Node node) {
@@ -236,6 +285,8 @@ public class MainController {
     } else if (node instanceof Flow flow) {
       flow.getLine().setStroke(Color.RED);
       flow.getLine().setStrokeWidth(3);
+    } else if (node instanceof Relation rel) {
+      rel.select();
     }
   }
 
@@ -246,6 +297,8 @@ public class MainController {
     } else if (node instanceof Flow flow) {
       flow.getLine().setStroke(Color.BLACK);
       flow.getLine().setStrokeWidth(3);
+    } else if (node instanceof Relation rel) {
+      rel.deselect();
     }
   }
 
@@ -391,6 +444,7 @@ public class MainController {
       selectedNode = node;
       highlightNode(selectedNode);
       addCoefficientButton.setDisable(!(selectedNode instanceof Flow));
+      deleteButton.setDisable(false);
     });
   }
 
@@ -439,6 +493,8 @@ public class MainController {
     Relation r = new Relation(sourceNode, targetNode);
     relations.add(r);
     diagramPane.getChildren().add(0, r);
+    makeInteractive(r, diagramPane, () -> {
+    });
 
     relationMode = false;
     relationSource = null;
@@ -465,6 +521,55 @@ public class MainController {
     return source instanceof Coefficient && target instanceof Coefficient;
   }
 
+  @FXML
+  public void deleteSelected() {
+    if (selectedNode == null) {
+      return;
+    }
+
+    if (selectedNode instanceof Stock stock) {
+      List<Flow> attachedFlows = flows.stream()
+          .filter(f -> f.getStock() == stock)
+          .toList();
+      attachedFlows.forEach(this::deleteFlow);
+
+      List<Relation> attachedRelations = relations.stream()
+          .filter(r -> r.getSource() == stock || r.getTarget() == stock)
+          .toList();
+      attachedRelations.forEach(r -> {
+        diagramPane.getChildren().remove(r);
+        relations.remove(r);
+        r.dispose();
+      });
+
+      diagramPane.getChildren().remove(stock);
+      stocks.remove(stock);
+    } else if (selectedNode instanceof Flow flow) {
+      deleteFlow(flow);
+    } else if (selectedNode instanceof Relation relation) {
+      diagramPane.getChildren().remove(relation);
+      relations.remove(relation);
+      relation.dispose();
+    }
+
+    selectedNode = null;
+    addCoefficientButton.setDisable(true);
+  }
+
+  private void deleteFlow(Flow flow) {
+    List<Relation> attachedRelations = relations.stream()
+        .filter(
+            r -> r.getSource() == flow.getCoefficient() || r.getTarget() == flow.getCoefficient())
+        .toList();
+    attachedRelations.forEach(r -> {
+      diagramPane.getChildren().remove(r);
+      relations.remove(r);
+      r.dispose();
+    });
+
+    diagramPane.getChildren().remove(flow);
+    flows.remove(flow);
+  }
 
   private Stock createStock(String name, double value) {
     double startX = 50 + Math.random() * 100;

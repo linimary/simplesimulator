@@ -4,6 +4,7 @@ import java.util.Map;
 import javafx.scene.Group;
 import javafx.scene.control.Alert;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
 import javafx.scene.text.Text;
 import net.objecthunter.exp4j.Expression;
@@ -26,6 +27,8 @@ public class Flow extends Group {
   private Text functionLabel;
 
   private Group lineGroup;
+
+  private Circle flowNode;
 
   public Flow(Stock stock, String name, FlowType type, String function) {
     if (isFlowTypeAlreadyExists(stock, type)) {
@@ -50,8 +53,11 @@ public class Flow extends Group {
 
     functionLabel = new Text(function);
     functionLabel.setStyle("-fx-font-size: 9px; -fx-fill: #555;");
+    flowNode = new Circle(7, Color.WHITE);
+    flowNode.setStroke(Color.BLACK);
+    flowNode.setStrokeWidth(2);
 
-    lineGroup = new Group(line, label, functionLabel);
+    lineGroup = new Group(line, label, functionLabel, flowNode);
     getChildren().add(lineGroup);
 
     if (functionLabel.getText().length() > 20) {
@@ -97,10 +103,12 @@ public class Flow extends Group {
     double midX = (startX + endX) / 2;
     double midY = (startY + endY) / 2;
     label.setX(midX - label.getLayoutBounds().getWidth() / 2);
-    label.setY(midY - label.getLayoutBounds().getHeight() / 2);
+    label.setY(midY - label.getLayoutBounds().getHeight() / 2 - 3);
+    flowNode.setCenterX(midX);
+    flowNode.setCenterY(midY);
 
-    functionLabel.setX(startX);
-    functionLabel.setY(startY + 10);
+    functionLabel.setX(startX + 3);
+    functionLabel.setY(startY + 17);
 
     lineGroup.setLayoutX(0);
     lineGroup.setLayoutY(0);
@@ -172,5 +180,9 @@ public class Flow extends Group {
 
   public Line getLine() {
     return line;
+  }
+
+  public Circle getFlowNode() {
+    return flowNode;
   }
 }

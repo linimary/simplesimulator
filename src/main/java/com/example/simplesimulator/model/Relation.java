@@ -14,8 +14,8 @@ public class Relation extends Group {
   private Node source;
   private Node target;
 
-  private QuadCurve curve;
-  private Polygon arrowHead;
+  private final QuadCurve curve;
+  private final Polygon arrowHead;
 
   private double curveFactor = 0.6;
 

@@ -61,16 +61,6 @@ public class MainController {
 
   @FXML
   private TableView<Result> tableView;
-  @FXML
-  private TableColumn<Result, Double> timeColumn;
-  @FXML
-  private TableColumn<SimulationEngine.Result, Double> rabbitsColumn;
-  @FXML
-  private TableColumn<SimulationEngine.Result, String> rabbitsStatusColumn;
-  @FXML
-  private TableColumn<SimulationEngine.Result, Double> foxesColumn;
-  @FXML
-  private TableColumn<SimulationEngine.Result, String> foxesStatusColumn;
 
   @FXML
   private LineChart<Number, Number> lineChart;
@@ -88,10 +78,9 @@ public class MainController {
   private boolean relationMode = false;
   private Node relationSource = null;
 
-  private ObservableList<Stock> stocks = FXCollections.observableArrayList();
-  private List<Coefficient> coefficients = new ArrayList<>();
-  private ObservableList<Flow> flows = FXCollections.observableArrayList();
-  private List<Relation> relations = new ArrayList<>();
+  private final ObservableList<Stock> stocks = FXCollections.observableArrayList();
+  private final ObservableList<Flow> flows = FXCollections.observableArrayList();
+  private final List<Relation> relations = new ArrayList<>();
 
   @FXML
   public void initialize() {
@@ -139,14 +128,6 @@ public class MainController {
     }
   }
 
-  private void editStock(Stock stock) {
-    Stock updatedStock = promptForStockDetails(stock);
-    if (updatedStock != null) {
-      stock.setName(updatedStock.getName());
-      stock.setInitialValue(updatedStock.getInitialValue());
-    }
-  }
-
   @FXML
   public void addFlow() {
     if (stocks.isEmpty()) {
@@ -182,24 +163,6 @@ public class MainController {
     makeInteractive(flow, diagramPane, () -> editFlow(flow));
   }
 
-  private void editFlow(Flow flow) {
-    String newName = promptForFlowName(flow.getName(), "Edit flow name:");
-    if (newName == null || newName.isBlank()) {
-      return;
-    }
-
-    flow.setName(newName);
-    flow.getLabel().setText(newName);
-
-    String newFunction = promptForFlowFunction(flow.getType(), flow.getStock().getName(),
-        flow.getFunction());
-    if (newFunction == null || newFunction.isBlank()) {
-      return;
-    }
-
-    flow.setFunction(newFunction);
-  }
-
   @FXML
   public void addCoefficient() {
     if (selectedNode instanceof Flow flow) {
@@ -226,6 +189,26 @@ public class MainController {
         addRelationButton.setText("Relation");
       }
     }
+  }
+
+  @FXML
+  public void resetCanvas() {
+    diagramPane.getChildren().clear();
+    stocks.clear();
+    flows.clear();
+    relations.clear();
+    selectedNode = null;
+
+    tableView.getItems().clear();
+    tableView.getColumns().clear();
+
+    lineChart.getData().clear();
+
+    addCoefficientButton.setDisable(true);
+    deleteButton.setDisable(true);
+
+    showAlert(Alert.AlertType.INFORMATION, "Reset Complete",
+        "Canvas, table, and chart have been cleared.");
   }
 
   @FXML
@@ -266,170 +249,65 @@ public class MainController {
     }
   }
 
-  private String getNodeName(Node node) {
-    if (node instanceof Stock s) {
-      return s.getName();
+  @FXML
+  public void deleteSelected() {
+    if (selectedNode == null) {
+      return;
     }
-    if (node instanceof Flow f) {
-      return f.getName();
-    }
-    if (node instanceof Relation r) {
-      return "relation";
-    }
-    return "object";
-  }
 
-  private void highlightNode(Node node) {
-    if (node instanceof Stock stock) {
-      stock.getRectangle().setStroke(Color.RED);
-      stock.getRectangle().setStrokeWidth(2);
-    } else if (node instanceof Flow flow) {
-      flow.getLine().setStroke(Color.RED);
-      flow.getLine().setStrokeWidth(3);
-    } else if (node instanceof Relation rel) {
-      rel.select();
-    }
-  }
+    if (selectedNode instanceof Stock stock) {
+      List<Flow> attachedFlows = flows.stream()
+          .filter(f -> f.getStock() == stock)
+          .toList();
+      attachedFlows.forEach(this::deleteFlow);
 
-  private void removeHighlight(Node node) {
-    if (node instanceof Stock stock) {
-      stock.getRectangle().setStroke(Color.BLACK);
-      stock.getRectangle().setStrokeWidth(1);
-    } else if (node instanceof Flow flow) {
-      flow.getLine().setStroke(Color.BLACK);
-      flow.getLine().setStrokeWidth(3);
-    } else if (node instanceof Relation rel) {
-      rel.deselect();
+      List<Relation> attachedRelations = relations.stream()
+          .filter(r -> r.getSource() == stock || r.getTarget() == stock)
+          .toList();
+      attachedRelations.forEach(r -> {
+        diagramPane.getChildren().remove(r);
+        relations.remove(r);
+        r.dispose();
+      });
+
+      diagramPane.getChildren().remove(stock);
+      stocks.remove(stock);
+    } else if (selectedNode instanceof Flow flow) {
+      deleteFlow(flow);
+    } else if (selectedNode instanceof Relation relation) {
+      diagramPane.getChildren().remove(relation);
+      relations.remove(relation);
+      relation.dispose();
     }
+
+    selectedNode = null;
+    addCoefficientButton.setDisable(true);
+    deleteButton.setDisable(true);
   }
 
   @FXML
   public void runSimulation() {
     tableView.getColumns().clear();
 
-    if (stocks.isEmpty()) {
-      showAlert(AlertType.WARNING, "No Stocks Found",
-          "Please add at least one stock before running the simulation.");
+    if (!validateSimulationInputs()) {
       return;
     }
 
-    if (flows.isEmpty()) {
-      showAlert(AlertType.WARNING, "No Flows Found",
-          "Please add at least one flow before running the simulation.");
-      return;
-    }
+    int totalTime = promptForSimulationTime();
 
-    TextInputDialog timeDialog = new TextInputDialog("12");
-    timeDialog.setHeaderText("Enter total simulation time (e.g., years):");
-    int totalTime = Integer.parseInt(timeDialog.showAndWait().orElse("12"));
+    setupTableColumns();
 
-    TableColumn<SimulationEngine.Result, Integer> yearColumn = new TableColumn<>("Year");
-    yearColumn.setCellValueFactory(
-        cellData -> new SimpleObjectProperty<>((int) cellData.getValue().getTime()));
-    tableView.getColumns().add(yearColumn);
+    List<SimulationEngine.Result> results = runSimulationEngine(totalTime);
 
-    stocks.forEach(stock -> {
-      TableColumn<SimulationEngine.Result, Double> stockColumn = new TableColumn<>(stock.getName());
-      stockColumn.setCellValueFactory(cellData ->
-          new SimpleDoubleProperty(cellData.getValue().get(stock.getName())).asObject());
-      tableView.getColumns().add(stockColumn);
-    });
+    populateTableView(results);
 
-    List<SimulationEngine.Result> results = SimulationEngine.runSimulation(
-        new ArrayList<>(stocks),
-        new ArrayList<>(flows),
-        totalTime
-    );
+    Map<String, Series<Number, Number>> seriesMap = prepareChartData(results);
 
-    tableView.setItems(FXCollections.observableArrayList(results));
+    adjustChartYAxis(seriesMap);
 
-    lineChart.getData().clear();
-
-    Map<String, Series<Number, Number>> seriesMap = new HashMap<>();
-
-    for (Stock s : stocks) {
-      XYChart.Series<Number, Number> series = new XYChart.Series<>();
-      series.setName(s.getName());
-      seriesMap.put(s.getName(), series);
-    }
-
-    List<Double> allValues = new ArrayList<>();
-
-    for (SimulationEngine.Result r : results) {
-      for (Stock s : stocks) {
-        double value = r.get(s.getName());
-        seriesMap.get(s.getName()).getData().add(new XYChart.Data<>(r.getTime(), value));
-        allValues.add(value);
-      }
-    }
-
-    if (!allValues.isEmpty()) {
-      double minY = Collections.min(allValues);
-      double maxY = Collections.max(allValues);
-      NumberAxis yAxis = (NumberAxis) lineChart.getYAxis();
-
-      double range = maxY - minY;
-      double tickUnit = Math.pow(10, Math.floor(Math.log10(Math.max(range / 10, 1))));
-
-      yAxis.setLowerBound(minY > 0 ? 0 : Math.floor(minY / tickUnit) * tickUnit);
-      double calculatedUpperBound = Math.ceil(maxY / tickUnit) * tickUnit;
-      double additionalUpperBound = tickUnit * 4;
-      yAxis.setUpperBound(
-          calculatedUpperBound + (calculatedUpperBound < additionalUpperBound ? additionalUpperBound
-              : 0));
-      yAxis.setTickUnit(tickUnit);
-    }
-
-    Platform.runLater(() -> {
-      lineChart.getData().clear();
-      lineChart.getData().addAll(seriesMap.values());
-    });
+    updateLineChart(seriesMap);
 
     setStockColor(results);
-  }
-
-  @FXML
-  public void showAbout() {
-    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-    alert.setTitle("About");
-    alert.setHeaderText("Simulation System");
-    alert.setContentText(
-        "Created by Mariya Lichanova\nFaculty Number: 2201262025\nCourse: Information Modeling");
-    alert.showAndWait();
-  }
-
-  @FXML
-  public void showHelp() {
-    TextArea textArea = new TextArea(HELP_TEXT);
-    textArea.setWrapText(true);
-    textArea.setEditable(false);
-    textArea.setPrefSize(520, 520);
-
-    Alert alert = new Alert(Alert.AlertType.INFORMATION);
-    alert.setTitle("Help");
-    alert.setHeaderText("Instructions");
-    alert.getDialogPane().setContent(textArea);
-    alert.showAndWait();
-  }
-
-  @FXML
-  public void resetCanvas() {
-    diagramPane.getChildren().clear();
-    stocks.clear();
-    flows.clear();
-    relations.clear();
-    selectedNode = null;
-
-    tableView.getItems().clear();
-    tableView.getColumns().clear();
-
-    lineChart.getData().clear();
-
-    addCoefficientButton.setDisable(true);
-    deleteButton.setDisable(true);
-
-    showAlert(Alert.AlertType.INFORMATION, "Reset Complete",
-        "Canvas, table, and chart have been cleared.");
   }
 
   @FXML
@@ -469,206 +347,42 @@ public class MainController {
     }
   }
 
-  private <T extends Node> void makeInteractive(T node, Pane parentPane, Runnable editAction) {
-    node.setOnMousePressed(e -> {
-      double offsetX = e.getX();
-      double offsetY = e.getY();
-      node.setUserData(new double[]{offsetX, offsetY});
-    });
-
-    node.setOnMouseDragged(e -> {
-      double[] offset = (double[]) node.getUserData();
-
-      double newX = e.getSceneX() - parentPane.localToScene(0, 0).getX() - offset[0];
-      double newY = e.getSceneY() - parentPane.localToScene(0, 0).getY() - offset[1];
-
-      newX = Math.max(0,
-          Math.min(parentPane.getWidth() - node.getBoundsInParent().getWidth(), newX));
-      newY = Math.max(0,
-          Math.min(parentPane.getHeight() - node.getBoundsInParent().getHeight(), newY));
-
-      node.setLayoutX(newX);
-      node.setLayoutY(newY);
-    });
-
-    if (node instanceof Relation r) {
-      r.addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
-        if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 1) {
-          if (selectedNode != null) {
-            removeHighlight(selectedNode);
-          }
-
-          selectedNode = r;
-          highlightNode(selectedNode);
-          addCoefficientButton.setDisable(false);
-          deleteButton.setDisable(false);
-
-          e.consume();
-        }
-      });
-
-      return;
-    }
-
-    node.setOnMouseClicked(e -> {
-      if (e.getClickCount() == 2) {
-        editAction.run();
-        e.consume();
-        return;
-      }
-
-      Node clickTarget = node;
-
-      if (node instanceof Flow flow) {
-        clickTarget = flow.getCoefficient();
-      }
-
-      if (relationMode) {
-        handleRelationClick(clickTarget);
-        e.consume();
-        return;
-      }
-
-      e.consume();
-      if (selectedNode != null) {
-        removeHighlight(selectedNode);
-      }
-
-      selectedNode = node;
-      highlightNode(selectedNode);
-      addCoefficientButton.setDisable(!(selectedNode instanceof Flow));
-      deleteButton.setDisable(false);
-    });
-  }
-
-  private void handleRelationClick(Node clicked) {
-    if (relationSource == null) {
-      relationSource = clicked;
-      if (selectedNode != null) {
-        removeHighlight(selectedNode);
-      }
-      selectedNode = relationSource;
-      highlightNode(selectedNode);
-      if (addRelationButton != null) {
-        addRelationButton.setText("Relation: Select target");
-      }
-      return;
-    }
-
-    if (clicked == relationSource) {
-      relationSource = null;
-      if (selectedNode != null) {
-        removeHighlight(selectedNode);
-      }
-      selectedNode = null;
-      if (addRelationButton != null) {
-        addRelationButton.setText("Relation");
-      }
-      relationMode = false;
-      return;
-    }
-
-    Node sourceNode = relationSource instanceof Flow f ? f.getCoefficient() : relationSource;
-    Node targetNode = clicked instanceof Flow f ? f.getCoefficient() : clicked;
-
-    if (relationSource instanceof Stock) {
-      sourceNode = relationSource;
-    }
-
-    if (!isValidRelation(sourceNode, targetNode)) {
-      showAlert(Alert.AlertType.ERROR, "Invalid Relation",
-          "This connection is not allowed.");
-      return;
-    }
-
-    Relation r = new Relation(sourceNode, targetNode);
-    relations.add(r);
-    diagramPane.getChildren().add(0, r);
-    makeInteractive(r, diagramPane, () -> {
-    });
-
-    relationMode = false;
-    relationSource = null;
-    if (addRelationButton != null) {
-      addRelationButton.setText("Relation");
-    }
-
-    if (selectedNode != null) {
-      removeHighlight(selectedNode);
-      selectedNode = null;
-    }
-  }
-
-  private boolean isValidRelation(Node source, Node target) {
-    if (source instanceof Stock && target instanceof Coefficient) {
-      return true;
-    }
-
-    if (source instanceof Coefficient && target instanceof Flow) {
-      return true;
-    }
-
-    return source instanceof Coefficient && target instanceof Coefficient;
+  @FXML
+  public void showAbout() {
+    Alert alert = new Alert(Alert.AlertType.INFORMATION);
+    alert.setTitle("About");
+    alert.setHeaderText("Simulation System");
+    alert.setContentText(
+        "Created by Mariya Lichanova\nFaculty Number: 2201262025\nCourse: Information Modeling");
+    alert.showAndWait();
   }
 
   @FXML
-  public void deleteSelected() {
-    if (selectedNode == null) {
-      return;
-    }
+  public void showHelp() {
+    TextArea textArea = new TextArea(HELP_TEXT);
+    textArea.setWrapText(true);
+    textArea.setEditable(false);
+    textArea.setPrefSize(520, 520);
 
-    if (selectedNode instanceof Stock stock) {
-      List<Flow> attachedFlows = flows.stream()
-          .filter(f -> f.getStock() == stock)
-          .toList();
-      attachedFlows.forEach(this::deleteFlow);
-
-      List<Relation> attachedRelations = relations.stream()
-          .filter(r -> r.getSource() == stock || r.getTarget() == stock)
-          .toList();
-      attachedRelations.forEach(r -> {
-        diagramPane.getChildren().remove(r);
-        relations.remove(r);
-        r.dispose();
-      });
-
-      diagramPane.getChildren().remove(stock);
-      stocks.remove(stock);
-    } else if (selectedNode instanceof Flow flow) {
-      deleteFlow(flow);
-    } else if (selectedNode instanceof Relation relation) {
-      diagramPane.getChildren().remove(relation);
-      relations.remove(relation);
-      relation.dispose();
-    }
-
-    selectedNode = null;
-    addCoefficientButton.setDisable(true);
-    deleteButton.setDisable(true);
-  }
-
-  private void deleteFlow(Flow flow) {
-    List<Relation> attached = relations.stream()
-        .filter(
-            r -> r.getSource() == flow.getCoefficient() || r.getTarget() == flow.getCoefficient())
-        .toList();
-
-    attached.forEach(r -> {
-      diagramPane.getChildren().remove(r);
-      relations.remove(r);
-      r.dispose();
-    });
-
-    flow.getStock().removeFlow(flow);
-
-    diagramPane.getChildren().remove(flow);
-    flows.remove(flow);
+    Alert alert = new Alert(Alert.AlertType.INFORMATION);
+    alert.setTitle("Help");
+    alert.setHeaderText("Instructions");
+    alert.getDialogPane().setContent(textArea);
+    alert.showAndWait();
   }
 
   private Stock createStock(String name, double value) {
     double startX = 50 + Math.random() * 100;
     double startY = 50 + Math.random() * 200;
     return new Stock(name, value, startX, startY);
+  }
+
+  private void editStock(Stock stock) {
+    Stock updatedStock = promptForStockDetails(stock);
+    if (updatedStock != null) {
+      stock.setName(updatedStock.getName());
+      stock.setInitialValue(updatedStock.getInitialValue());
+    }
   }
 
   private Stock promptForStockDetails(Stock existingStock) {
@@ -768,50 +482,6 @@ public class MainController {
     return stocks.stream().filter(s -> s.getName().equals(targetName)).findFirst().orElse(null);
   }
 
-  private String promptForFlowName(String defaultName, String headerText) {
-    TextInputDialog nameDialog = new TextInputDialog(defaultName);
-    nameDialog.setHeaderText(headerText);
-    Optional<String> result = nameDialog.showAndWait();
-
-    if (result.isEmpty()) {
-      return null;
-    }
-
-    String trimmedResult = result.get().trim();
-    if (trimmedResult.isEmpty()) {
-      showAlert(Alert.AlertType.ERROR, "Invalid Flow Name",
-          "Flow name cannot be empty. Please enter a valid name.");
-      return null;
-    }
-
-    return trimmedResult;
-  }
-
-  private FlowType promptForFlowType() {
-    ChoiceDialog<FlowType> typeChoice = new ChoiceDialog<>(FlowType.INPUT, FlowType.INPUT,
-        FlowType.OUTPUT);
-    typeChoice.setHeaderText("Select flow type:");
-    Optional<FlowType> result = typeChoice.showAndWait();
-    return result.orElse(null);
-  }
-
-  private String promptForFlowFunction(FlowType type, String stockName, String currentFunction) {
-    if (stocks.isEmpty()) {
-      showAlert(Alert.AlertType.WARNING, "No Stocks Available",
-          "Please add stocks before defining a flow function.");
-      return null;
-    }
-
-    List<String> validNames = stocks.stream().map(Stock::getName).toList();
-
-    return FlowFunctionDialog.showDialog(
-        validNames,
-        currentFunction,
-        type,
-        stockName
-    ).orElse(null);
-  }
-
   private boolean promptForMinAndMaxValues(Stock stock) {
     double minValue;
 
@@ -903,6 +573,363 @@ public class MainController {
 
       stock.getRectangle().setFill(color);
     }
+  }
+
+  private void editFlow(Flow flow) {
+    String newName = promptForFlowName(flow.getName(), "Edit flow name:");
+    if (newName == null || newName.isBlank()) {
+      return;
+    }
+
+    flow.setName(newName);
+    flow.getLabel().setText(newName);
+
+    String newFunction = promptForFlowFunction(flow.getType(), flow.getStock().getName(),
+        flow.getFunction());
+    if (newFunction == null || newFunction.isBlank()) {
+      return;
+    }
+
+    flow.setFunction(newFunction);
+  }
+
+  private String promptForFlowName(String defaultName, String headerText) {
+    TextInputDialog nameDialog = new TextInputDialog(defaultName);
+    nameDialog.setHeaderText(headerText);
+    Optional<String> result = nameDialog.showAndWait();
+
+    if (result.isEmpty()) {
+      return null;
+    }
+
+    String trimmedResult = result.get().trim();
+    if (trimmedResult.isEmpty()) {
+      showAlert(Alert.AlertType.ERROR, "Invalid Flow Name",
+          "Flow name cannot be empty. Please enter a valid name.");
+      return null;
+    }
+
+    return trimmedResult;
+  }
+
+  private FlowType promptForFlowType() {
+    ChoiceDialog<FlowType> typeChoice = new ChoiceDialog<>(FlowType.INPUT, FlowType.INPUT,
+        FlowType.OUTPUT);
+    typeChoice.setHeaderText("Select flow type:");
+    Optional<FlowType> result = typeChoice.showAndWait();
+    return result.orElse(null);
+  }
+
+  private String promptForFlowFunction(FlowType type, String stockName, String currentFunction) {
+    if (stocks.isEmpty()) {
+      showAlert(Alert.AlertType.WARNING, "No Stocks Available",
+          "Please add stocks before defining a flow function.");
+      return null;
+    }
+
+    List<String> validNames = stocks.stream().map(Stock::getName).toList();
+
+    return FlowFunctionDialog.showDialog(
+        validNames,
+        currentFunction,
+        type,
+        stockName
+    ).orElse(null);
+  }
+
+  private void handleRelationClick(Node clicked) {
+    if (relationSource == null) {
+      relationSource = clicked;
+      if (selectedNode != null) {
+        removeHighlight(selectedNode);
+      }
+      selectedNode = relationSource;
+      highlightNode(selectedNode);
+      if (addRelationButton != null) {
+        addRelationButton.setText("Relation: Select target");
+      }
+      return;
+    }
+
+    if (clicked == relationSource) {
+      relationSource = null;
+      if (selectedNode != null) {
+        removeHighlight(selectedNode);
+      }
+      selectedNode = null;
+      if (addRelationButton != null) {
+        addRelationButton.setText("Relation");
+      }
+      relationMode = false;
+      return;
+    }
+
+    Node sourceNode = relationSource instanceof Flow f ? f.getCoefficient() : relationSource;
+    Node targetNode = clicked instanceof Flow f ? f.getCoefficient() : clicked;
+
+    if (relationSource instanceof Stock) {
+      sourceNode = relationSource;
+    }
+
+    if (!isValidRelation(sourceNode, targetNode)) {
+      showAlert(Alert.AlertType.ERROR, "Invalid Relation",
+          "This connection is not allowed.");
+      return;
+    }
+
+    Relation r = new Relation(sourceNode, targetNode);
+    relations.add(r);
+    diagramPane.getChildren().add(0, r);
+    makeInteractive(r, diagramPane, () -> {
+    });
+
+    relationMode = false;
+    relationSource = null;
+    if (addRelationButton != null) {
+      addRelationButton.setText("Relation");
+    }
+
+    if (selectedNode != null) {
+      removeHighlight(selectedNode);
+      selectedNode = null;
+    }
+  }
+
+  private boolean isValidRelation(Node source, Node target) {
+    if (source instanceof Stock && target instanceof Coefficient) {
+      return true;
+    }
+
+    if (source instanceof Coefficient && target instanceof Flow) {
+      return true;
+    }
+
+    return source instanceof Coefficient && target instanceof Coefficient;
+  }
+
+  private void deleteFlow(Flow flow) {
+    List<Relation> attached = relations.stream()
+        .filter(
+            r -> r.getSource() == flow.getCoefficient() || r.getTarget() == flow.getCoefficient())
+        .toList();
+
+    attached.forEach(r -> {
+      diagramPane.getChildren().remove(r);
+      relations.remove(r);
+      r.dispose();
+    });
+
+    flow.getStock().removeFlow(flow);
+
+    diagramPane.getChildren().remove(flow);
+    flows.remove(flow);
+  }
+
+  private boolean validateSimulationInputs() {
+    if (stocks.isEmpty()) {
+      showAlert(AlertType.WARNING, "No Stocks Found",
+          "Please add at least one stock before running the simulation.");
+      return false;
+    }
+
+    if (flows.isEmpty()) {
+      showAlert(AlertType.WARNING, "No Flows Found",
+          "Please add at least one flow before running the simulation.");
+      return false;
+    }
+
+    return true;
+  }
+
+  private int promptForSimulationTime() {
+    TextInputDialog timeDialog = new TextInputDialog("12");
+    timeDialog.setHeaderText("Enter total simulation time (e.g., years):");
+    return Integer.parseInt(timeDialog.showAndWait().orElse("12"));
+  }
+
+  private void setupTableColumns() {
+    TableColumn<SimulationEngine.Result, Integer> yearColumn = new TableColumn<>("Year");
+    yearColumn.setCellValueFactory(
+        cellData -> new SimpleObjectProperty<>((int) cellData.getValue().getTime()));
+    tableView.getColumns().add(yearColumn);
+
+    stocks.forEach(stock -> {
+      TableColumn<SimulationEngine.Result, Double> stockColumn = new TableColumn<>(stock.getName());
+      stockColumn.setCellValueFactory(cellData ->
+          new SimpleDoubleProperty(cellData.getValue().get(stock.getName())).asObject());
+      tableView.getColumns().add(stockColumn);
+    });
+  }
+
+  private List<SimulationEngine.Result> runSimulationEngine(int totalTime) {
+    return SimulationEngine.runSimulation(
+        new ArrayList<>(stocks),
+        new ArrayList<>(flows),
+        totalTime
+    );
+  }
+
+  private void populateTableView(List<SimulationEngine.Result> results) {
+    tableView.setItems(FXCollections.observableArrayList(results));
+  }
+
+  private Map<String, Series<Number, Number>> prepareChartData(
+      List<SimulationEngine.Result> results) {
+    Map<String, Series<Number, Number>> seriesMap = new HashMap<>();
+
+    for (Stock s : stocks) {
+      XYChart.Series<Number, Number> series = new XYChart.Series<>();
+      series.setName(s.getName());
+      seriesMap.put(s.getName(), series);
+    }
+
+    for (SimulationEngine.Result r : results) {
+      for (Stock s : stocks) {
+        double value = r.get(s.getName());
+        seriesMap.get(s.getName()).getData().add(new XYChart.Data<>(r.getTime(), value));
+      }
+    }
+
+    return seriesMap;
+  }
+
+  private void adjustChartYAxis(Map<String, Series<Number, Number>> seriesMap) {
+    List<Double> allValues = new ArrayList<>();
+    seriesMap.values().forEach(series ->
+        series.getData().forEach(data -> allValues.add(data.getYValue().doubleValue())));
+
+    if (!allValues.isEmpty()) {
+      double minY = Collections.min(allValues);
+      double maxY = Collections.max(allValues);
+      NumberAxis yAxis = (NumberAxis) lineChart.getYAxis();
+
+      double range = maxY - minY;
+      double tickUnit = Math.pow(10, Math.floor(Math.log10(Math.max(range / 10, 1))));
+
+      yAxis.setLowerBound(minY > 0 ? 0 : Math.floor(minY / tickUnit) * tickUnit);
+      double calculatedUpperBound = Math.ceil(maxY / tickUnit) * tickUnit;
+      double additionalUpperBound = tickUnit * 4;
+      yAxis.setUpperBound(
+          calculatedUpperBound + (calculatedUpperBound < additionalUpperBound ? additionalUpperBound
+              : 0));
+      yAxis.setTickUnit(tickUnit);
+    }
+  }
+
+  private void updateLineChart(Map<String, Series<Number, Number>> seriesMap) {
+    Platform.runLater(() -> {
+      lineChart.getData().clear();
+      lineChart.getData().addAll(seriesMap.values());
+    });
+  }
+
+  private String getNodeName(Node node) {
+    if (node instanceof Stock s) {
+      return s.getName();
+    }
+    if (node instanceof Flow f) {
+      return f.getName();
+    }
+    if (node instanceof Relation r) {
+      return "relation";
+    }
+    return "object";
+  }
+
+  private void highlightNode(Node node) {
+    if (node instanceof Stock stock) {
+      stock.getRectangle().setStroke(Color.RED);
+      stock.getRectangle().setStrokeWidth(2);
+    } else if (node instanceof Flow flow) {
+      flow.getLine().setStroke(Color.RED);
+      flow.getLine().setStrokeWidth(3);
+    } else if (node instanceof Relation rel) {
+      rel.select();
+    }
+  }
+
+  private void removeHighlight(Node node) {
+    if (node instanceof Stock stock) {
+      stock.getRectangle().setStroke(Color.BLACK);
+      stock.getRectangle().setStrokeWidth(1);
+    } else if (node instanceof Flow flow) {
+      flow.getLine().setStroke(Color.BLACK);
+      flow.getLine().setStrokeWidth(3);
+    } else if (node instanceof Relation rel) {
+      rel.deselect();
+    }
+  }
+
+  private <T extends Node> void makeInteractive(T node, Pane parentPane, Runnable editAction) {
+    node.setOnMousePressed(e -> {
+      double offsetX = e.getX();
+      double offsetY = e.getY();
+      node.setUserData(new double[]{offsetX, offsetY});
+    });
+
+    node.setOnMouseDragged(e -> {
+      double[] offset = (double[]) node.getUserData();
+
+      double newX = e.getSceneX() - parentPane.localToScene(0, 0).getX() - offset[0];
+      double newY = e.getSceneY() - parentPane.localToScene(0, 0).getY() - offset[1];
+
+      newX = Math.max(0,
+          Math.min(parentPane.getWidth() - node.getBoundsInParent().getWidth(), newX));
+      newY = Math.max(0,
+          Math.min(parentPane.getHeight() - node.getBoundsInParent().getHeight(), newY));
+
+      node.setLayoutX(newX);
+      node.setLayoutY(newY);
+    });
+
+    if (node instanceof Relation r) {
+      r.addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
+        if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 1) {
+          if (selectedNode != null) {
+            removeHighlight(selectedNode);
+          }
+
+          selectedNode = r;
+          highlightNode(selectedNode);
+          addCoefficientButton.setDisable(false);
+          deleteButton.setDisable(false);
+
+          e.consume();
+        }
+      });
+
+      return;
+    }
+
+    node.setOnMouseClicked(e -> {
+      if (e.getClickCount() == 2) {
+        editAction.run();
+        e.consume();
+        return;
+      }
+
+      Node clickTarget = node;
+
+      if (node instanceof Flow flow) {
+        clickTarget = flow.getCoefficient();
+      }
+
+      if (relationMode) {
+        handleRelationClick(clickTarget);
+        e.consume();
+        return;
+      }
+
+      e.consume();
+      if (selectedNode != null) {
+        removeHighlight(selectedNode);
+      }
+
+      selectedNode = node;
+      highlightNode(selectedNode);
+      addCoefficientButton.setDisable(!(selectedNode instanceof Flow));
+      deleteButton.setDisable(false);
+    });
   }
 
   private void showAlert(Alert.AlertType type, String header, String content) {

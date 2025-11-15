@@ -43,11 +43,6 @@
       <VBox spacing="10" VBox.vgrow="ALWAYS">
         <TableView fx:id="tableView" prefHeight="250">
           <columns>
-            <TableColumn text="Time" fx:id="timeColumn"/>
-            <TableColumn text="Rabbits" fx:id="rabbitsColumn"/>
-            <TableColumn text="Rabbits Status" fx:id="rabbitsStatusColumn"/>
-            <TableColumn text="Foxes" fx:id="foxesColumn"/>
-            <TableColumn text="Foxes Status" fx:id="foxesStatusColumn"/>
           </columns>
         </TableView>
 

@@ -434,24 +434,37 @@ public class MainController {
 
   @FXML
   public void exportSnapshot() {
+
     WritableImage snapshot = canvasPane.snapshot(new SnapshotParameters(), null);
 
     FileChooser fileChooser = new FileChooser();
     fileChooser.getExtensionFilters().add(
         new FileChooser.ExtensionFilter("PNG files (*.png)", "*.png")
     );
+
+    fileChooser.setInitialDirectory(new File(System.getProperty("user.home")));
+
     fileChooser.setInitialFileName("simulation_snapshot.png");
+
     File file = fileChooser.showSaveDialog(canvasPane.getScene().getWindow());
 
     if (file != null) {
       try {
+        if (!file.getName().toLowerCase().endsWith(".png")) {
+          file = new File(file.getAbsolutePath() + ".png");
+        }
+
         ImageIO.write(SwingFXUtils.fromFXImage(snapshot, null), "png", file);
+
         showAlert(Alert.AlertType.INFORMATION, "Export Successful",
             "Snapshot saved as:\n" + file.getAbsolutePath());
+
       } catch (IOException e) {
-        e.printStackTrace();
         showAlert(Alert.AlertType.ERROR, "Export Failed",
-            "Could not save snapshot: " + e.getMessage());
+            "Could not save snapshot.\n" +
+                "Please check that you have write permission to the selected folder and try again.\n"
+                +
+                "Error: " + e.getMessage());
       }
     }
   }

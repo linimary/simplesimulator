@@ -57,14 +57,6 @@ public class Flow extends Group {
     lineGroup = new Group(line, label, functionLabel, coefficient);
     getChildren().add(lineGroup);
 
-    if (functionLabel.getText().length() > 20) {
-      functionLabel.setVisible(false);
-      lineGroup.setOnMouseEntered(event -> functionLabel.setVisible(true));
-      lineGroup.setOnMouseExited(event -> functionLabel.setVisible(false));
-    } else {
-      functionLabel.setVisible(true);
-    }
-
     updatePosition();
 
     stock.layoutXProperty().addListener((obs, oldX, newX) -> updatePosition());
@@ -149,9 +141,7 @@ public class Flow extends Group {
 
     lineGroup.setOnMouseEntered(event -> functionLabel.setVisible(true));
     lineGroup.setOnMouseExited(event -> {
-      if (functionLabel.getText().length() > 40) {
-        functionLabel.setVisible(false);
-      }
+      functionLabel.setVisible(functionLabel.getText().length() <= 40);
     });
   }
 

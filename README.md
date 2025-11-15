@@ -22,7 +22,7 @@ SimpleSimulator is designed to teach and visualize dynamic systems modeling. Key
 
 ## Interface Overview
 
-![simplesimulator.png](../screenshots/simplesimulator.png)
+![simplesimulator.png](https://i.ibb.co/B5xXQyzL/simplesimulator.png)
 
 # Quickstart Guide
 

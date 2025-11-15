@@ -2,11 +2,9 @@
 
 **Mathematical Model Simulator** — a JavaFX-based application to visualize, simulate, and analyze mathematical models interactively.
 
-This tool allows users to explore mathematical models, input parameters, and observe the resulting simulations in real time.
-
 ## Project Description & Functionalities
 
-SimpleSimulator is designed to teach and visualize dynamic systems modeling. Key features:
+This tool allows users to explore mathematical models, input parameters, and observe the resulting simulations in real time. Key features:
 
 - **Dynamic Elements:** Stocks, Flows, Coefficients, Relations
 

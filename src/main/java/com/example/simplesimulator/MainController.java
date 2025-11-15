@@ -1,5 +1,7 @@
 package com.example.simplesimulator;
 
+import static com.example.simplesimulator.utils.HelpText.HELP_TEXT;
+
 import com.example.simplesimulator.engine.SimulationEngine;
 import com.example.simplesimulator.engine.SimulationEngine.Result;
 import com.example.simplesimulator.model.Coefficient;
@@ -38,6 +40,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
@@ -392,6 +395,20 @@ public class MainController {
     alert.setHeaderText("Simulation System");
     alert.setContentText(
         "Created by Mariya Lichanova\nFaculty Number: 2201262025\nCourse: Information Modeling");
+    alert.showAndWait();
+  }
+
+  @FXML
+  public void showHelp() {
+    TextArea textArea = new TextArea(HELP_TEXT);
+    textArea.setWrapText(true);
+    textArea.setEditable(false);
+    textArea.setPrefSize(520, 520);
+
+    Alert alert = new Alert(Alert.AlertType.INFORMATION);
+    alert.setTitle("Help");
+    alert.setHeaderText("Instructions");
+    alert.getDialogPane().setContent(textArea);
     alert.showAndWait();
   }
 

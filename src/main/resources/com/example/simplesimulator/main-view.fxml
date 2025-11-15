@@ -28,9 +28,10 @@
       <Button text="Reset" onAction="#resetCanvas"/>
       <Separator orientation="VERTICAL"/>
       <Button text="Run Simulation" onAction="#runSimulation"/>
-      <Button text="About" onAction="#showAbout"/>
-      <Region HBox.hgrow="ALWAYS" maxWidth="400"/>
       <Button text="Export" onAction="#exportSnapshot"/>
+      <Region HBox.hgrow="ALWAYS" maxWidth="360"/>
+      <Button text="About" onAction="#showAbout"/>
+      <Button text="Help" onAction="#showHelp"/>
     </ToolBar>
   </top>
 
